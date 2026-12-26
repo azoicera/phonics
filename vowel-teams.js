@@ -10,18 +10,34 @@ const baseVowelTeams = {
   ...extraVowelTeams,
 };
 
+const soundAdditions = {
+  'oo-moon': ['soon'],
+  'oo-book': ['good', 'stood'],
+  'ow-snow': ['show'],
+  'ow-cow': ['brown', 'down'],
+};
+
 export const vowelTeams = Object.fromEntries(Object.entries(baseVowelTeams).map(
-  ([group, list]) => [group, [...list, ...expandedGroups[group]]],
+  ([group, list]) => [group, [...list, ...expandedGroups[group],
+    ...Object.entries(soundAdditions).filter(([sound]) => sound.startsWith(group + '-')).flatMap(([, words]) => words)]],
 ));
 
 export const vowelSoundGroups = {
-  'oo-moon': ['moon', 'food', 'pool', 'cool', 'boot', 'broom', 'scoop'],
-  'oo-book': ['book', 'cook', 'foot', 'wood', 'hood', 'hook'],
-  'ow-snow': ['snow', 'blow', 'grow', 'low', 'slow', 'bowl', 'flow'],
-  'ow-cow': ['cow', 'how', 'now', 'owl', 'town', 'crown'],
+  'oo-moon': ['moon', 'food', 'pool', 'cool', 'boot', 'broom', 'scoop', ...soundAdditions['oo-moon']],
+  'oo-book': ['book', 'cook', 'foot', 'wood', 'hood', 'hook', ...soundAdditions['oo-book']],
+  'ow-snow': ['snow', 'blow', 'grow', 'low', 'slow', 'bowl', 'flow', ...soundAdditions['ow-snow']],
+  'ow-cow': ['cow', 'how', 'now', 'owl', 'town', 'crown', ...soundAdditions['ow-cow']],
 };
 
 export const vowelTeamCards = {
+  ...Object.fromEntries(Object.entries({
+    soon: ['In a short time.', '很快；不久。', '很快；不久。'],
+    good: ['Right, nice or pleasing.', '好的。', '好的。'],
+    stood: ['Was on your feet.', '站着；stand 的过去式。', '站著；stand 的過去式。'],
+    show: ['Let someone see something.', '给别人看。', '給別人看。'],
+    brown: ['The colour of wood or chocolate.', '棕色。', '棕色。'],
+    down: ['Towards a lower place.', '向下。', '向下。'],
+  }).map(([word, meaning], cell) => [word, { cell, image: './pictures/supplement-vowel-sounds.jpg', columns: 3, rows: 2, meaning }])),
   rain: {"image":"./pictures/teams-1.jpg","cell":0,"meaning":["Water that falls from clouds.","雨，从云里落下的水滴。","雨，從雲裡落下的水滴。"]},
   mail: {"image":"./pictures/teams-1.jpg","cell":1,"meaning":["Letters and parcels that are sent or delivered.","邮件，寄出的信件或包裹。","郵件，寄出的信件或包裹。"]},
   nail: {"image":"./pictures/teams-1.jpg","cell":2,"meaning":["A small metal pin you hammer into wood.","钉子，可以用锤子敲进木头。","釘子，可以用錘子敲進木頭。"]},
