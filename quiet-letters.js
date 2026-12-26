@@ -2,7 +2,7 @@ export const quietLetters = {
   'kn': ["knee","knife", 'knock', 'knit', 'knob', 'knot', 'kneel', 'know'],
   'wr': ["write","wrist", 'wrap', 'wrong', 'wreck', 'wrinkle', 'wrench', 'wrote'],
   'gn': ["gnome","sign", 'gnat', 'gnaw', 'gnash', 'design', 'align', 'resign'],
-  'mb': ["lamb","comb","crumb", 'limb', 'climb', 'dumb', 'numb'],
+  'mb': ["lamb","comb","crumb", 'thumb', 'limb', 'climb', 'dumb', 'numb'],
   'gh-silent': ["high","light","night", 'bright', 'flight', 'tight', 'right', 'sigh', 'weight', 'though'],
   'gh-f': ["laugh", 'cough', 'rough', 'tough', 'enough'],
   'exceptions': ["one","said","was", 'two', 'once', 'does', 'their', 'people'],
@@ -10,6 +10,7 @@ export const quietLetters = {
 
 // Zero-based positions to highlight when seeing the word before listening.
 export const quietLetterHints = {
+  thumb: [4],
 knock: [0], knit: [0], knob: [0], knot: [0], kneel: [0], know: [0], wrap: [0], wrong: [0], wreck: [0], wrinkle: [0], wrench: [0], wrote: [0], gnat: [0], gnaw: [0], gnash: [0], design: [4], align: [3], resign: [4], limb: [3], climb: [4], dumb: [3], numb: [3], bright: [3,4], flight: [3,4], tight: [2,3], right: [2,3], sigh: [2,3], weight: [3,4], though: [4,5], cough: [3,4], rough: [3,4], tough: [3,4], enough: [4,5], two: [1], once: [0], does: [1,2], their: [2,3], people: [1,2],
   knee: [0], knife: [0], write: [0], wrist: [0], gnome: [0], sign: [2],
   lamb: [3], comb: [3], crumb: [4], high: [2, 3], light: [2, 3], night: [2, 3],

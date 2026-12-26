@@ -26,7 +26,7 @@ const shortGroups = {
   blends: { 'end-lp': 6 },
   'silent-e': { e_e: 5 },
   'vowels-more': { 'ea-ay': 3, 'ou-oo': 6, 'ear-bear': 5, 'ear-learn': 5, oar: 5 },
-  'quiet-letters': { mb: 7, 'gh-f': 5 },
+  'quiet-letters': { 'gh-f': 5 },
 };
 
 for (const [practice, bank] of Object.entries(banks)) {
@@ -100,7 +100,11 @@ function node(key) {
 }
 globalThis.document = { querySelector: node, documentElement: {}, addEventListener() {} };
 globalThis.window = { addEventListener() {} };
-globalThis.Audio = class { pause() {} play() { return Promise.resolve(); } };
+let lastAudio;
+globalThis.Audio = class {
+  pause() {}
+  play() { lastAudio = this.src; return Promise.resolve(); }
+};
 globalThis.localStorage = {
   getItem(key) { return key === 'cvc-preferences' ? '{"combinationMode":"merged"}' : null; },
   setItem() {},
@@ -137,6 +141,32 @@ click({ action: 'toggle-reading' });
 assert.match(app.innerHTML, /read-word/);
 click({ action: 'toggle-reading' });
 assert.doesNotMatch(app.innerHTML, /read-word/);
+
+for (const [group, key] of [['ear-near', 'tear'], ['ear-bear', 'tear-rip']]) {
+  click({ action: 'vowels-more' });
+  click({ action: 'team-group', group });
+  let verified = false;
+  for (const _ of moreVowels[group]) {
+    const tiles = [...app.innerHTML.matchAll(/data-tile="(\d+)">([A-Za-z]+)</g)]
+      .sort((a, b) => Number(a[1]) - Number(b[1]));
+    const word = tiles.map(tile => tile[2]).join('');
+    tiles.forEach((tile, index) => {
+      click({ tile: tile[1] });
+      click({ slot: String(index) });
+    });
+    click({ action: 'submit' });
+    if (word === 'tear') {
+      assert.match(app.innerHTML, /<h2 lang="en">tear<\/h2>/);
+      assert.ok(app.innerHTML.includes(getWordCard(key, 'en').definition));
+      click({ action: 'play' });
+      assert.equal(lastAudio, './audio/' + key + '.mp3');
+      verified = true;
+      break;
+    }
+    click({ action: 'next' });
+  }
+  assert.ok(verified, group);
+}
 
 click({ action: 'reading-lab' });
 for (const [index, passage] of passages.entries()) {
