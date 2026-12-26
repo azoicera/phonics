@@ -10,6 +10,7 @@ import { silentE, silentEExamples } from './silent-e.js';
 import { advancedConsonants } from './advanced-consonants.js';
 import { moreVowels, moreVowelTargets } from './vowels-more.js';
 import { quietLetters, quietLetterHints } from './quiet-letters.js';
+import { syllables, syllableDetails } from './syllables.js';
 
 const app = document.querySelector('#app');
 const settingsPanel = document.querySelector('#settings');
@@ -22,6 +23,7 @@ const iceLimit = 3;
 const iceEnabled = false;
 const opener = ['bed', 'cat', 'pet'];
 const groupedPractices = {
+  syllables: { bank: syllables, title: 'syllableMode', choose: 'chooseSyllables', mixed: 'mixedSyllables', offset: 'mixed-syllables', splitOnly: true, readFirst: true, parts: syllableDetails },
   'quiet-letters': { bank: quietLetters, title: 'quietLetters', choose: 'chooseQuietLetters', mixed: 'mixedQuietLetters', offset: 'mixed-quiet-letters', splitOnly: true, readFirst: true, hints: quietLetterHints },
   'vowels-more': { bank: moreVowels, title: 'moreVowels', choose: 'chooseMoreVowels', mixed: 'mixedMoreVowels', offset: 'mixed-more-vowels', targets: moreVowelTargets },
   'advanced-consonants': { bank: advancedConsonants, title: 'advancedConsonants', choose: 'chooseAdvancedConsonants', mixed: 'mixedAdvancedConsonants', offset: 'mixed-advanced-consonants', patterns: ['tch', 'dge', 'ff', 'll', 'ss', 'zz'] },
@@ -35,6 +37,7 @@ const extensionModes = [
   ['advanced-consonants', ['qu', 'tch', 'dge'], 'advancedConsonantDescription'],
   ['vowels-more', ['au', 'ey', 'ear'], 'moreVowelsDescription'],
   ['quiet-letters', ['kn', 'wr', 'mb'], 'quietLettersDescription'],
+  ['syllables', ['sun', 'set'], 'syllableDescription'],
 ];
 let game;
 let choosingPractice;
@@ -288,7 +291,7 @@ function spellingRound() {
   while (new Set(units).size > 1 && letters.map(tile => tile.letter).join('') === word) {
     letters = shuffled(tiles);
   }
-  Object.assign(game, {word, letters, slots: Array(units.length).fill(null), selected: null, solved: false, audioFailed: false, feedback: 'instructions', reading: false});
+  Object.assign(game, {word, letters, slots: Array(units.length).fill(null), selected: null, solved: false, audioFailed: false, feedback: 'instructions', reading: game.practice === 'syllables'});
   renderSpelling();
 }
 
@@ -321,11 +324,16 @@ function renderSpelling() {
     const track = groupedPractices[game.practice];
     const [comparison, sentence] = (game.practice === 'silent-e' && silentEExamples[game.word]) || [];
     const pair = track.hints?.[game.word] || silentEPair();
-    const word = [...game.word].map((letter, index) =>
-      pair.includes(index) ? '<span class="silent-e-pair">' + letter + '</span>' : letter).join('');
+    const details = track.parts?.[game.word];
+    const word = details ? details.parts.map((part, index) => index + 1 === details.stress
+      ? '<span class="silent-e-pair">' + part + '</span>' : part).join(' · ') :
+      [...game.word].map((letter, index) =>
+        pair.includes(index) ? '<span class="silent-e-pair">' + letter + '</span>' : letter).join('');
     app.innerHTML = frame(spellingTitle(), practiceLimit(),
       '<p>' + t('readPrompt') + '</p><h2 class="read-word" lang="en">' + word + '</h2>' +
       (track.hints ? '<p>' + t('quietLettersHint') + '</p>' : '') +
+      (details ? '<p>' + t('syllableStress', { number: details.stress }) + '</p>' : '') +
+      (details?.weak ? '<p>' + t('syllableWeak', { parts: details.weak }) + '</p>' : '') +
       (comparison ? '<p lang="en">' + comparison + '</p>' : '') +
       (sentence ? '<p lang="en">' + sentence + '</p>' : '') +
       '<button class="sound" data-action="play">' + icons.speaker + t(audioFailed ? 'retryAudio' : 'listen') + '</button>' +
@@ -335,7 +343,7 @@ function renderSpelling() {
   }
   const filled = slots.every(Boolean);
   const pair = silentEPair();
-  const layout = letters.length > 3 ? ' wide-word' : '';
+  const layout = letters.length > 6 ? ' wide-word long-word' : letters.length > 3 ? ' wide-word' : '';
   app.innerHTML = frame(spellingTitle(), practiceLimit(),
     '<button class="sound" data-action="play">' + icons.speaker + t(audioFailed ? 'retryAudio' : 'listen') + '</button>' +
     '<div class="slots' + layout + '" aria-label="' + t('slots') + '">' + slots.map((tile, i) =>
@@ -566,7 +574,7 @@ function advance(skip = false) {
     startListening();
   } else {
     spellingRound();
-    playSpelling();
+    if (!game.reading) playSpelling();
   }
 }
 

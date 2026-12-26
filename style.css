@@ -128,6 +128,8 @@ svg { width: 23px; height: 23px; flex: none; }
 .art.r-art { background: radial-gradient(ellipse at bottom, #edb795, #f8e2cb 78%); }
 .art.team-art b { font-size: clamp(16px, 4vw, 40px); }
 .wide-word { gap: clamp(5px, 1.8vw, 15px); max-width: 100%; }
+.long-word { gap: clamp(3px, 0.9vw, 12px); }
+.long-word :is(.slot, .tile) { font-size: clamp(20px, 5vw, 48px); }
 .wide-word :is(.slot, .tile, .tile-placeholder) {
   width: clamp(40px, 12vw, 76px);
   min-width: 0;
