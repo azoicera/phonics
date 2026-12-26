@@ -1,0 +1,613 @@
+import { words } from './words.js';
+import { listen, recognizedWord, speechSupported } from './speech.js';
+import { languages, voices, translate } from './locale.js';
+import { getWordCard } from './picture-words.js';
+import { vowelTeams, vowelSoundGroups } from './vowel-teams.js';
+import { rControlled } from './r-controlled.js';
+
+const app = document.querySelector('#app');
+const settingsPanel = document.querySelector('#settings');
+const settingsButton = document.querySelector('#settings-button');
+const vowels = Object.keys(words);
+const audio = new Audio();
+const wordsPerVowel = 3;
+const spellingLimit = vowels.length * wordsPerVowel;
+const iceLimit = 3;
+const iceEnabled = false;
+const opener = ['bed', 'cat', 'pet'];
+const groupedPractices = {
+  teams: { bank: vowelTeams, sounds: vowelSoundGroups, title: 'vowelMode', choose: 'chooseVowels', mixed: 'mixedVowels', offset: 'mixed-team-group' },
+  'r-controlled': { bank: rControlled, title: 'rMode', choose: 'chooseR', mixed: 'mixedR', offset: 'mixed-r-group' },
+};
+let game;
+let choosingPractice;
+let playback = 0;
+let speech;
+let suppressClick = false;
+let cancelDrag;
+let preferences = { language: 'en', voice: 'us-female' };
+try {
+  const saved = JSON.parse(localStorage.getItem('cvc-preferences'));
+  if (Object.hasOwn(languages, saved?.language)) preferences.language = saved.language;
+  if (Object.hasOwn(voices, saved?.voice)) preferences.voice = saved.voice;
+} catch {
+  // Defaults are usable even when storage is unavailable.
+}
+
+const t = (key, values) => translate(preferences.language, key, values);
+
+function updateHeader() {
+  document.documentElement.lang = preferences.language;
+  document.title = t('brand');
+  document.querySelector('#brand-name').textContent = t('brand');
+  document.querySelector('#app-label').textContent = t('cvc');
+  document.querySelector('#home').setAttribute('aria-label', t('backHome'));
+  settingsButton.textContent = t('settings');
+}
+
+function renderSettings() {
+  function options(items, selected) {
+    return Object.entries(items).map(([value, label]) =>
+      '<option value="' + value + '"' + (value === selected ? ' selected' : '') + '>' + label + '</option>').join('');
+  }
+  const voiceLabels = Object.fromEntries(Object.entries(voices).map(([key, voice]) => [key, t(voice.label)]));
+  settingsPanel.innerHTML = '<div class="stage settings-page"><h1>' + t('settings') + '</h1>' +
+    '<label for="language">' + t('displayLanguage') + '</label><select id="language" name="language">' +
+    options(languages, preferences.language) + '</select>' +
+    '<label for="voice">' + t('voice') + '</label><select id="voice" name="voice">' +
+    options(voiceLabels, preferences.voice) + '</select>' +
+    '<button class="plain" data-settings="preview">' + t('preview') + '</button>' +
+    '<p id="preview-status" class="feedback" role="status"></p>' +
+    '<button class="primary" data-settings="done">' + t('settingsDone') + '</button></div>';
+}
+
+function openSettings() {
+  cancelDrag?.();
+  stopAudio();
+  if (game?.mode === 'ice' && (speech || game.demo)) pause();
+  app.hidden = true;
+  settingsPanel.hidden = false;
+  renderSettings();
+  settingsPanel.querySelector('#language').focus();
+}
+
+function closeSettings() {
+  stopAudio();
+  settingsPanel.hidden = true;
+  app.hidden = false;
+  if (choosingPractice) renderGroupChoices(choosingPractice);
+  else if (!game) home();
+  else if (game.index === practiceLimit()) renderComplete();
+  else if (game.mode === 'spelling') renderSpelling();
+  else renderIce();
+  settingsButton.focus();
+}
+
+const icons = {
+  speaker: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9v6h4l5 4V5L7 9H3Z"/><path d="M16 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/></svg>',
+  mic: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v3m-3 0h6"/></svg>',
+};
+
+let offsets = {};
+try {
+  offsets = JSON.parse(localStorage.getItem('cvc-word-offsets')) || {};
+} catch {
+  // Practice still runs with an in-memory rotation.
+}
+
+function takeWord(vowel, bank = words) {
+  const list = bank[vowel];
+  const index = offsets[vowel] || 0;
+  offsets[vowel] = (index + 1) % list.length;
+  saveOffsets();
+  return list[index];
+}
+
+function saveOffsets() {
+  try {
+    localStorage.setItem('cvc-word-offsets', JSON.stringify(offsets));
+  } catch {
+    // Storage may be disabled.
+  }
+}
+
+function stopAudio() {
+  playback += 1;
+  audio.onended = audio.onerror = null;
+  audio.pause();
+}
+
+function play(word, failed, done = () => {}) {
+  stopAudio();
+  const id = playback;
+  const finish = error => {
+    if (id !== playback) return;
+    playback += 1;
+    audio.onended = audio.onerror = null;
+    if (error) failed();
+    done();
+  };
+  audio.onended = () => finish(false);
+  audio.onerror = () => finish(true);
+  audio.src = './audio/' + voices[preferences.voice].folder + word + '.mp3';
+  audio.play().catch(() => finish(true));
+}
+
+function stopListening() {
+  speech?.stop();
+  speech = undefined;
+}
+
+function home() {
+  cancelDrag?.();
+  stopAudio();
+  stopListening();
+  game = undefined;
+  choosingPractice = undefined;
+  settingsPanel.hidden = true;
+  app.hidden = false;
+  app.innerHTML = '<section class="welcome"><h1>' + t('heading') + '</h1><p>' + t('intro') + '</p></section>' +
+    '<div class="modes"><button class="mode peach" data-action="spelling"><div class="art alphabet" aria-hidden="true"><b>s</b><b>i</b><b>t</b></div><div class="card-copy"><h2>' + t('cvcMode') + '</h2><p>' + t('modeDescription') + '</p><span class="card-arrow" aria-hidden="true">→</span></div></button>' +
+    '<button class="mode blue" data-action="teams"><div class="art alphabet team-art" aria-hidden="true"><b>ai</b><b>oa</b><b>ee</b></div><div class="card-copy"><h2>' + t('vowelMode') + '</h2><p>' + t('vowelDescription') + '</p><span class="card-arrow" aria-hidden="true">→</span></div></button>' +
+    '<button class="mode blue" data-action="r-controlled"><div class="art alphabet team-art r-art" aria-hidden="true"><b>ar</b><b>or</b><b>er</b></div><div class="card-copy"><h2>' + t('rMode') + '</h2><p>' + t('rDescription') + '</p><span class="card-arrow" aria-hidden="true">→</span></div></button>' +
+    (iceEnabled ? '<button class="mode blue" data-action="ice"><div class="art crystal" aria-hidden="true"><i></i><i></i><i></i><b>✦</b></div><div class="card-copy"><h2>读单词消冰块</h2><p>读出冰块上的词，融化冰块。</p><span class="card-arrow" aria-hidden="true">→</span></div></button>' : '') + '</div>';
+}
+
+function renderGroupChoices(practice) {
+  cancelDrag?.();
+  stopAudio();
+  game = undefined;
+  choosingPractice = practice;
+  const { bank, sounds, choose, mixed } = groupedPractices[practice];
+  const groupButton = (name, list, label = name) =>
+    '<button class="team-choice" data-action="team-group" data-group="' + name + '"><b lang="en">' + label +
+    '</b><span>' + t('wordCount', { count: list.length }) + '</span></button>';
+  app.innerHTML = '<nav><button class="back" data-action="home">← ' + t('home') + '</button></nav>' +
+    '<section class="stage team-picker"><h1>' + t(choose) + '</h1>' +
+    '<div class="team-groups">' + Object.entries(bank).map(([name, list]) => groupButton(name, list)).join('') + '</div>' +
+    (sounds ? '<h2>' + t('chooseSound') + '</h2><div class="team-groups">' +
+    Object.entries(sounds).map(([name, list]) => groupButton(name, list, name.replace('-', ' · '))).join('') + '</div>' : '') +
+    '<button class="primary" data-action="team-group" data-group="mixed">' + t(mixed) + ' · ' +
+    t('wordCount', { count: spellingLimit }) + '</button></section>';
+}
+
+function practiceLimit() {
+  return game.mode === 'spelling' ? game.deck.length : iceLimit;
+}
+
+function spellingTitle() {
+  const track = groupedPractices[game.practice];
+  if (!track) return t('cvcMode');
+  return game.teamGroup === 'mixed' ? t(track.mixed) : t(track.title) + ' · ' + game.teamGroup.replace('-', ' · ');
+}
+
+function frame(title, limit, content) {
+  const track = groupedPractices[game.practice];
+  return '<nav><button class="back" data-action="' + (track ? game.practice : 'home') + '">← ' +
+    t(track?.choose || 'home') + '</button><div class="progress" aria-label="' +
+    t('progress', { current: game.index + 1, total: limit }) + '"><span>' + (game.index + 1) + ' / ' + limit +
+    '</span><progress max="' + limit + '" value="' + (game.index + 1) + '" aria-hidden="true"></progress>' +
+    '</div></nav><section class="stage ' + game.mode + '"><h1>' + title + '</h1>' + content + '</section>';
+}
+
+function setFeedback(text) {
+  game.feedback = text;
+  const feedback = document.querySelector('#feedback');
+  if (feedback) feedback.textContent = text;
+}
+
+function shuffled(items) {
+  const result = [...items];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+
+function groupedDeck(track, group) {
+  if (group !== 'mixed') return shuffled(track.sounds?.[group] || track.bank[group]);
+  const groups = Object.keys(track.bank);
+  const startGroup = offsets[track.offset] || 0;
+  const deck = Array.from({ length: spellingLimit }, (_, index) =>
+    takeWord(groups[(startGroup + index) % groups.length], track.bank));
+  offsets[track.offset] = (startGroup + deck.length) % groups.length;
+  saveOffsets();
+  return deck;
+}
+
+function start(mode, practice = 'cvc', teamGroup = 'mixed') {
+  choosingPractice = undefined;
+  if (mode === 'spelling') {
+    const track = groupedPractices[practice];
+    const deck = track ? groupedDeck(track, teamGroup) :
+      Array.from({ length: wordsPerVowel }, () => vowels.map(group => takeWord(group))).flat();
+    game = { mode, practice, teamGroup, index: 0, points: 0, deck };
+    spellingRound();
+  } else {
+    game = { mode, index: 0, consent: false };
+    iceRound();
+  }
+}
+
+function spellingRound() {
+  stopAudio();
+  const word = game.deck[game.index];
+  const tiles = [...word].map((letter, id) => ({letter, id}));
+  let letters;
+  do {
+    letters = shuffled(tiles);
+  } while (letters.map(tile => tile.letter).join('') === word);
+  Object.assign(game, {word, letters, slots: Array(word.length).fill(null), selected: null, solved: false, audioFailed: false, feedback: 'instructions'});
+  renderSpelling();
+}
+
+function renderSpelling() {
+  const {letters, slots, selected, solved, feedback, audioFailed} = game;
+  if (solved) {
+    renderPictureWord();
+    return;
+  }
+  const filled = slots.every(Boolean);
+  const layout = letters.length > 3 ? ' wide-word' : '';
+  app.innerHTML = frame(spellingTitle(), practiceLimit(),
+    '<button class="sound" data-action="play">' + icons.speaker + t(audioFailed ? 'retryAudio' : 'listen') + '</button>' +
+    '<div class="slots' + layout + '" aria-label="' + t('slots') + '">' + slots.map((tile, i) =>
+      '<button class="slot ' + (tile ? 'occupied' : '') + (tile && tile.id === selected ? ' selected' : '') + '" data-slot="' + i +
+      '" aria-label="' + t(tile ? 'filledSlot' : 'emptySlot', { number: i + 1, letter: tile?.letter }) + '"' + (solved ? ' disabled' : '') + '>' +
+      (tile?.letter || '<span aria-hidden="true">' + (i + 1) + '</span>') + '</button>').join('') + '</div>' +
+    '<div class="tray' + layout + '" data-tray aria-label="' + t('tiles') + '">' + letters.map(tile =>
+      slots.includes(tile) ? '<span class="tile-placeholder" aria-hidden="true"></span>' :
+      '<button class="tile ' + (tile.id === selected ? 'selected' : '') + '" aria-pressed="' + (tile.id === selected) +
+      '" data-tile="' + tile.id + '">' + tile.letter + '</button>').join('') + '</div>' +
+    '<div class="feedback" id="feedback" role="status">' + t(feedback) + '</div>' +
+    '<button class="primary" data-action="submit"' + (filled ? '' : ' disabled') + '>' + t('submit') + '</button>' +
+    (audioFailed ? '<button class="plain" data-action="skip">' + t('skip') + '</button>' : ''));
+}
+
+function renderPictureWord() {
+  const card = getWordCard(game.word, preferences.language);
+  const illustration = card ? '<div class="word-art" aria-hidden="true" style="background-image:url(' + card.image +
+    ');background-position:' + card.x + '% ' + card.y + '%"></div>' : '';
+  const definition = card ? '<p>' + card.definition + '</p>' : '';
+
+  app.innerHTML = frame(spellingTitle(), practiceLimit(),
+    '<figure class="picture-card">' + illustration +
+    '<figcaption><h2 lang="en">' + game.word + '</h2>' + definition + '</figcaption></figure>' +
+    '<div class="feedback" id="feedback" role="status">' + t(game.feedback) + '</div>' +
+    '<div class="stars" role="img" aria-label="' + t('stars') + '">★ ★ ★</div>' +
+    '<div class="picture-actions"><button class="picture-listen" data-action="play">' + icons.speaker +
+    t(game.audioFailed ? 'retryAudio' : 'listenAgain') + '</button>' +
+    '<button class="primary" data-action="next">' + t('nextQuestion') + ' →</button></div>');
+}
+
+function place(id, destination) {
+  const tile = game.letters.find(item => item.id === id);
+  if (!tile || game.solved) return;
+  const from = game.slots.indexOf(tile);
+  if (from >= 0 && from !== destination) game.slots[from] = destination === null ? null : game.slots[destination];
+  if (destination !== null) game.slots[destination] = tile;
+  game.selected = null;
+  renderSpelling();
+}
+
+function playSpelling() {
+  if (game.audioFailed) {
+    game.audioFailed = false;
+    game.feedback = game.solved ? 'correct' : 'instructions';
+    renderSpelling();
+  }
+  play(game.word, () => {
+    game.audioFailed = true;
+    game.feedback = 'audioFailed';
+    renderSpelling();
+  });
+}
+
+function submit() {
+  if (game.solved || !game.slots.every(Boolean)) return;
+  const answer = game.slots.map(tile => tile.letter).join('');
+  if (answer !== game.word) {
+    game.feedback = 'retrySpelling';
+    document.querySelector('#feedback').textContent = t(game.feedback);
+    return;
+  }
+  ++game.points;
+  game.solved = true;
+  game.selected = null;
+  game.feedback = 'correct';
+  renderSpelling();
+  play('excellent', () => {});
+}
+
+function iceRound() {
+  stopAudio();
+  stopListening();
+  const pattern = game.index === 1 ? ['i', 'o', 'u'] : ['a', 'e', 'u'];
+  const deck = game.index === 0 ? opener : pattern.map(vowel => takeWord(vowel));
+  Object.assign(game, {deck, cleared: new Set(), state: 'idle', feedback: '', demo: false});
+  renderIce();
+}
+
+function renderIce() {
+  const {cleared, deck, consent, state, feedback, demo} = game;
+  const finished = cleared.size === 3;
+  const working = state === 'starting' || state === 'listening' || state === 'processing';
+  const buttonText = working ? '暂停监听' : consent ? '继续听' : '开始听';
+  const blocks = deck.map(word => {
+    const gone = cleared.has(word);
+    return '<div class="ice-slot"><div class="ice-block' + (gone ? ' gone' : '') + '" aria-label="' +
+      (gone ? word + ' 已消除' : word) + '"><span>' + word + '</span><b aria-hidden="true">✧</b></div></div>';
+  }).join('');
+  app.innerHTML = frame('读单词消冰块', iceLimit,
+    '<p class="instruction">读出任意一个冰块上的单词。</p><div class="ice-board">' + blocks + '</div>' +
+    '<p class="remaining">' + (finished ? '冰块全部消除！' : '还剩 ' + (deck.length - cleared.size) + ' 个冰块') + '</p>' +
+    '<p id="feedback" class="feedback" role="status">' + (feedback || (working ? '正在听…' : '')) + '</p>' +
+    (finished ? '<button class="primary cold" data-action="next">继续 →</button>' :
+      '<button class="primary cold ' + (working ? 'working' : '') + '" data-action="' + (working ? 'pause' : 'listen') + '"' +
+      (demo || !speechSupported ? ' disabled' : '') + '>' + icons.mic + buttonText + '</button>' +
+      (!consent && speechSupported ? '<p class="privacy">请家长确认：麦克风交由浏览器语音服务处理，可能联网。</p>' : '') +
+      (!speechSupported ? '<p class="privacy">此浏览器或地址无法启用麦克风。请使用支持语音识别的浏览器，并通过 localhost 或 HTTPS 打开。</p>' : '') +
+      '<details class="demos"' + (game.showDemo ? ' open' : '') + '><summary>听示范</summary><div>' +
+      deck.filter(word => !cleared.has(word)).map(word => '<button class="plain" data-action="demo" data-word="' + word + '"' +
+        (demo ? ' disabled' : '') + '>' + word + '</button>').join('') + '</div></details>'));
+}
+
+function startListening() {
+  if (!speechSupported || document.hidden || game.cleared.size === 3) return;
+  stopListening();
+  game.consent = true;
+  game.state = 'starting';
+  game.feedback = '正在开启麦克风…';
+  renderIce();
+  let hint = '';
+  function changeState(state, message) {
+    const previousState = game.state;
+    game.state = state;
+    if (previousState === 'paused' || previousState === 'idle') {
+      game.feedback = message;
+      renderIce();
+    } else {
+      setFeedback(message);
+    }
+  }
+  speech = listen({
+    vocabulary: () => game.deck.filter(word => !game.cleared.has(word)),
+    status(state) {
+      if (state === 'retry') {
+        hint = '没听清，可以再读一次。';
+        changeState('listening', hint);
+      } else if (state === 'processing') {
+        changeState('processing', '正在识别…');
+      } else if (state === 'reconnecting') {
+        changeState('starting', hint ? hint + ' 正在恢复监听…' : '正在恢复监听…');
+      } else {
+        changeState('listening', hint ? hint + ' 正在听…' : '正在听，请读一个单词。');
+      }
+    },
+    heard(transcript) {
+      const word = recognizedWord(transcript);
+      if (!game.deck.includes(word)) {
+        hint = word ? '系统听成了 ' + word + '，请再读一次。' : '再读一次，每次读一个冰块上的单词。';
+        changeState('listening', hint);
+        return;
+      }
+      if (game.cleared.has(word)) {
+        hint = '系统听成了 ' + word + '。这个冰块已消除，请再读一次剩下的词。';
+        changeState('listening', hint);
+        return;
+      }
+      game.cleared.add(word);
+      const slot = document.querySelectorAll('.ice-block')[game.deck.indexOf(word)];
+      hint = '听到了 ' + word + '。继续读剩下的词。';
+      if (game.cleared.size === 3) {
+        stopListening();
+        game.state = 'done';
+        game.feedback = '全部读出来了！';
+      } else {
+        game.state = 'listening';
+        game.feedback = hint;
+      }
+      if (slot) {
+        slot.classList.add('cracking');
+      }
+      const round = game.cleared;
+      setTimeout(() => {
+        if (game?.cleared === round) renderIce();
+      }, 180);
+    },
+    failed(message) {
+      game.state = 'paused';
+      game.feedback = message;
+      renderIce();
+    },
+  });
+  speech.start();
+}
+
+function pause() {
+  stopListening();
+  stopAudio();
+  game.demo = false;
+  game.state = 'paused';
+  game.feedback = '监听已暂停。';
+  renderIce();
+}
+
+function demo(word) {
+  if (game.demo || !game.deck.includes(word) || game.cleared.has(word)) return;
+  const resume = ['starting', 'listening', 'processing'].includes(game.state);
+  stopListening();
+  game.showDemo = true;
+  game.demo = true;
+  game.state = 'paused';
+  game.feedback = '正在播放示范。';
+  renderIce();
+  play(word, () => setFeedback('示范音没播出来。'), () => {
+    game.demo = false;
+    if (resume) startListening();
+    else renderIce();
+  });
+}
+
+function renderComplete() {
+  const result = game.mode === 'ice' ? '消除了 9 个冰块。' : t('result', { points: game.points, total: practiceLimit() });
+  const track = groupedPractices[game.practice];
+  app.innerHTML = '<section class="stage done"><div class="stars" aria-hidden="true">✦</div><h1>' + t('complete') +
+    '</h1><p>' + result + '</p><button class="primary" data-action="again">' + t('again') +
+    '</button><button class="plain" data-action="' + (track ? game.practice : 'home') + '">' +
+    t(track?.choose || 'backHome') + '</button></section>';
+}
+
+function advance(skip = false) {
+  const limit = practiceLimit();
+  const eligible = game.mode === 'ice' ? game.cleared.size === 3 : game.solved || (skip && game.audioFailed);
+  if (!eligible) return;
+  stopAudio();
+  if (++game.index === limit) {
+    renderComplete();
+  } else if (game.mode === 'ice') {
+    iceRound();
+    startListening();
+  } else {
+    spellingRound();
+    playSpelling();
+  }
+}
+
+document.querySelector('#home').addEventListener('click', home);
+settingsButton.addEventListener('click', () => {
+  if (settingsPanel.hidden) openSettings();
+  else closeSettings();
+});
+settingsPanel.addEventListener('change', event => {
+  const { name, value } = event.target;
+  if (!(name === 'language' && Object.hasOwn(languages, value)) &&
+      !(name === 'voice' && Object.hasOwn(voices, value))) return;
+  stopAudio();
+  preferences[name] = value;
+  try {
+    localStorage.setItem('cvc-preferences', JSON.stringify(preferences));
+  } catch {
+    // Keep the selection for the current page.
+  }
+  updateHeader();
+  renderSettings();
+  settingsPanel.querySelector('#' + name).focus();
+});
+settingsPanel.addEventListener('click', event => {
+  const action = event.target.closest('button')?.dataset.settings;
+  if (action === 'done') closeSettings();
+  if (action === 'preview') {
+    const feedback = settingsPanel.querySelector('#preview-status');
+    feedback.textContent = '';
+    play('sit', () => { feedback.textContent = t('previewFailed'); });
+  }
+});
+app.addEventListener('click', event => {
+  if (suppressClick) return;
+  const button = event.target.closest('button');
+  if (!button || button.disabled) return;
+  if (button.dataset.tile !== undefined) {
+    const id = Number(button.dataset.tile);
+    game.selected = game.selected === id ? null : id;
+    renderSpelling();
+    return;
+  }
+  if (button.dataset.slot !== undefined) {
+    const index = Number(button.dataset.slot);
+    const occupant = game.slots[index];
+    if (game.selected === null && occupant) place(occupant.id, null);
+    else if (game.selected !== null) place(game.selected, index);
+    return;
+  }
+  switch (button.dataset.action) {
+    case 'home': home(); break;
+    case 'spelling': start('spelling'); break;
+    case 'teams':
+    case 'r-controlled':
+      renderGroupChoices(button.dataset.action);
+      break;
+    case 'team-group': {
+      const group = button.dataset.group;
+      const track = groupedPractices[choosingPractice];
+      if (track && (group === 'mixed' || Object.hasOwn(track.bank, group) || (track.sounds && Object.hasOwn(track.sounds, group)))) {
+        start('spelling', choosingPractice, group);
+      }
+      break;
+    }
+    case 'ice': if (iceEnabled) start('ice'); break;
+    case 'play': playSpelling(); break;
+    case 'submit': submit(); break;
+    case 'next': advance(); break;
+    case 'skip': advance(true); break;
+    case 'again': start(game.mode, game.practice, game.teamGroup); break;
+    case 'listen': startListening(); break;
+    case 'pause': pause(); break;
+    case 'demo': demo(button.dataset.word); break;
+  }
+});
+
+app.addEventListener('pointerdown', event => {
+  if (game?.mode !== 'spelling' || game.solved || !event.isPrimary || event.button !== 0) return;
+  const source = event.target.closest('[data-tile], [data-slot]');
+  if (!source) return;
+  const tile = source.dataset.tile ?? game.slots[Number(source.dataset.slot)]?.id;
+  if (tile === undefined) return;
+  const letter = game.letters.find(item => item.id === Number(tile)).letter;
+  const pointer = event.pointerId;
+  const startX = event.clientX;
+  const startY = event.clientY;
+  let ghost;
+  source.setPointerCapture(pointer);
+
+  function move(e) {
+    if (e.pointerId !== pointer) return;
+    if (!ghost && Math.hypot(e.clientX - startX, e.clientY - startY) < 8) return;
+    if (!ghost) {
+      ghost = document.createElement('div');
+      ghost.className = 'tile ghost';
+      ghost.textContent = letter;
+      document.body.append(ghost);
+    }
+    ghost.style.left = e.clientX + 'px';
+    ghost.style.top = e.clientY + 'px';
+  }
+
+  function cleanup() {
+    ghost?.remove();
+    source.removeEventListener('pointermove', move);
+    source.removeEventListener('pointerup', finish);
+    source.removeEventListener('pointercancel', finish);
+    cancelDrag = undefined;
+  }
+
+  function finish(e) {
+    if (e.pointerId !== pointer) return;
+    cleanup();
+    if (!ghost) return;
+    suppressClick = true;
+    setTimeout(() => { suppressClick = false; }, 0);
+    if (e.type !== 'pointerup') return;
+    const target = document.elementFromPoint(e.clientX, e.clientY);
+    const slot = target?.closest('[data-slot]');
+    if (slot) place(Number(tile), Number(slot.dataset.slot));
+    else if (target?.closest('[data-tray]')) place(Number(tile), null);
+  }
+
+  cancelDrag?.();
+  cancelDrag = cleanup;
+  source.addEventListener('pointermove', move);
+  source.addEventListener('pointerup', finish);
+  source.addEventListener('pointercancel', finish);
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && game?.mode === 'ice' && (speech || game.demo)) pause();
+});
+window.addEventListener('pagehide', () => {
+  if (game?.mode === 'ice' && (speech || game.demo)) pause();
+  else stopAudio();
+});
+updateHeader();
+home();
