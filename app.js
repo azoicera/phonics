@@ -4,6 +4,7 @@ import { languages, voices, translate } from './locale.js';
 import { getWordCard } from './picture-words.js';
 import { vowelTeams, vowelSoundGroups } from './vowel-teams.js';
 import { rControlled } from './r-controlled.js';
+import { consonantCombinations } from './consonant-combinations.js';
 
 const app = document.querySelector('#app');
 const settingsPanel = document.querySelector('#settings');
@@ -18,6 +19,7 @@ const opener = ['bed', 'cat', 'pet'];
 const groupedPractices = {
   teams: { bank: vowelTeams, sounds: vowelSoundGroups, title: 'vowelMode', choose: 'chooseVowels', mixed: 'mixedVowels', offset: 'mixed-team-group' },
   'r-controlled': { bank: rControlled, title: 'rMode', choose: 'chooseR', mixed: 'mixedR', offset: 'mixed-r-group' },
+  consonants: { bank: consonantCombinations, title: 'consonantMode', choose: 'chooseConsonants', mixed: 'mixedConsonants', offset: 'mixed-consonant-group' },
 };
 let game;
 let choosingPractice;
@@ -153,6 +155,7 @@ function home() {
     '<div class="modes"><button class="mode peach" data-action="spelling"><div class="art alphabet" aria-hidden="true"><b>s</b><b>i</b><b>t</b></div><div class="card-copy"><h2>' + t('cvcMode') + '</h2><p>' + t('modeDescription') + '</p><span class="card-arrow" aria-hidden="true">→</span></div></button>' +
     '<button class="mode blue" data-action="teams"><div class="art alphabet team-art" aria-hidden="true"><b>ai</b><b>oa</b><b>ee</b></div><div class="card-copy"><h2>' + t('vowelMode') + '</h2><p>' + t('vowelDescription') + '</p><span class="card-arrow" aria-hidden="true">→</span></div></button>' +
     '<button class="mode blue" data-action="r-controlled"><div class="art alphabet team-art r-art" aria-hidden="true"><b>ar</b><b>or</b><b>er</b></div><div class="card-copy"><h2>' + t('rMode') + '</h2><p>' + t('rDescription') + '</p><span class="card-arrow" aria-hidden="true">→</span></div></button>' +
+    '<button class="mode blue" data-action="consonants"><div class="art alphabet team-art" aria-hidden="true"><b>ch</b><b>sh</b><b>th</b></div><div class="card-copy"><h2>' + t('consonantMode') + '</h2><p>' + t('consonantDescription') + '</p><span class="card-arrow" aria-hidden="true">→</span></div></button>' +
     (iceEnabled ? '<button class="mode blue" data-action="ice"><div class="art crystal" aria-hidden="true"><i></i><i></i><i></i><b>✦</b></div><div class="card-copy"><h2>读单词消冰块</h2><p>读出冰块上的词，融化冰块。</p><span class="card-arrow" aria-hidden="true">→</span></div></button>' : '') + '</div>';
 }
 
@@ -167,7 +170,7 @@ function renderGroupChoices(practice) {
     '</b><span>' + t('wordCount', { count: list.length }) + '</span></button>';
   app.innerHTML = '<nav><button class="back" data-action="home">← ' + t('home') + '</button></nav>' +
     '<section class="stage team-picker"><h1>' + t(choose) + '</h1>' +
-    '<div class="team-groups">' + Object.entries(bank).map(([name, list]) => groupButton(name, list)).join('') + '</div>' +
+    '<div class="team-groups">' + Object.entries(bank).map(([name, list]) => groupButton(name, list, name === 'th-voiceless' ? 'th · voiceless' : name === 'th-voiced' ? 'th · voiced' : name)).join('') + '</div>' +
     (sounds ? '<h2>' + t('chooseSound') + '</h2><div class="team-groups">' +
     Object.entries(sounds).map(([name, list]) => groupButton(name, list, name.replace('-', ' · '))).join('') + '</div>' : '') +
     '<button class="primary" data-action="team-group" data-group="mixed">' + t(mixed) + ' · ' +
@@ -248,7 +251,9 @@ function spellingRound() {
 
 function spellingUnits(word) {
   if (preferences.combinationMode !== 'merged' || !game.practice || game.practice === 'cvc') return [...word];
-  const patterns = Object.keys(groupedPractices[game.practice].bank).sort((a, b) => b.length - a.length);
+  const patterns = Object.keys(groupedPractices[game.practice].bank)
+    .map(pattern => pattern.split('-')[0])
+    .sort((a, b) => b.length - a.length);
   const units = [];
   for (let index = 0; index < word.length;) {
     const match = patterns.find(pattern => word.startsWith(pattern, index));
@@ -284,7 +289,8 @@ function renderSpelling() {
 function renderPictureWord() {
   const card = getWordCard(game.word, preferences.language);
   const illustration = card ? '<div class="word-art" aria-hidden="true" style="background-image:url(' + card.image +
-    ');background-position:' + card.x + '% ' + card.y + '%"></div>' : '';
+    ');background-position:' + card.x + '% ' + card.y + '%' +
+    (card.singleRow ? ';background-size:500% 100%;aspect-ratio:3/5;width:min(40vw, 156px)' : '') + '"></div>' : '';
   const definition = card ? '<p>' + card.definition + '</p>' : '';
 
   app.innerHTML = frame(spellingTitle(), practiceLimit(),
@@ -543,6 +549,7 @@ app.addEventListener('click', event => {
     case 'spelling': start('spelling'); break;
     case 'teams':
     case 'r-controlled':
+    case 'consonants':
       renderGroupChoices(button.dataset.action);
       break;
     case 'team-group': {
