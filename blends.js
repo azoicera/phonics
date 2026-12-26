@@ -1,3 +1,5 @@
+import { extraBlends } from './blends-extra.js';
+
 export const blends = {
   bl: ["black","blow","blue","block","blink","blank","blade","blanket"],
   pl: ["play","ploy","plant","plum","plug","plate","plume","plane"],
@@ -5,6 +7,7 @@ export const blends = {
   tr: ["train","trail","tray","tree","tried","truck","true","track"],
   st: ["star","steam","stern","stew","storm","straw","string","stick"],
   sp: ["spray","spoon","spot","spin","spill","spell","spike","space"],
+  ...extraBlends,
 };
 
 const meanings = {

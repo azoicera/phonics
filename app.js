@@ -171,9 +171,17 @@ function renderGroupChoices(practice) {
   const groupButton = (name, list, label = name) =>
     '<button class="team-choice" data-action="team-group" data-group="' + name + '"><b lang="en">' + label +
     '</b><span>' + t('wordCount', { count: list.length }) + '</span></button>';
+  const blendGroups = practice === 'blends' ?
+    '<h2>' + t('blendStarts') + '</h2><div class="team-groups">' + Object.entries(bank)
+      .filter(([name]) => !name.startsWith('end-') && name !== 'both')
+      .map(([name, list]) => groupButton(name, list)).join('') + '</div>' +
+    '<h2>' + t('blendEnds') + '</h2><div class="team-groups">' + Object.entries(bank)
+      .filter(([name]) => name.startsWith('end-'))
+      .map(([name, list]) => groupButton(name, list, '-' + name.slice(4))).join('') + '</div>' +
+    '<div class="team-groups">' + groupButton('both', bank.both, t('blendBoth')) + '</div>' : '';
   app.innerHTML = '<nav><button class="back" data-action="home">← ' + t('home') + '</button></nav>' +
     '<section class="stage team-picker"><h1>' + t(choose) + '</h1>' +
-    '<div class="team-groups">' + Object.entries(bank).map(([name, list]) => groupButton(name, list, name === 'th-voiceless' ? 'th · voiceless' : name === 'th-voiced' ? 'th · voiced' : name)).join('') + '</div>' +
+    (blendGroups || '<div class="team-groups">' + Object.entries(bank).map(([name, list]) => groupButton(name, list, name === 'th-voiceless' ? 'th · voiceless' : name === 'th-voiced' ? 'th · voiced' : name)).join('') + '</div>') +
     (sounds ? '<h2>' + t('chooseSound') + '</h2><div class="team-groups">' +
     Object.entries(sounds).map(([name, list]) => groupButton(name, list, name.replace('-', ' · '))).join('') + '</div>' : '') +
     '<button class="primary" data-action="team-group" data-group="mixed">' + t(mixed) + ' · ' +
@@ -187,7 +195,10 @@ function practiceLimit() {
 function spellingTitle() {
   const track = groupedPractices[game.practice];
   if (!track) return t('cvcMode');
-  return game.teamGroup === 'mixed' ? t(track.mixed) : t(track.title) + ' · ' + game.teamGroup.replace('-', ' · ');
+  if (game.teamGroup === 'mixed') return t(track.mixed);
+  if (game.teamGroup === 'both') return t('blendBoth');
+  const group = game.teamGroup.startsWith('end-') ? game.teamGroup.slice(3) : game.teamGroup.replace('-', ' · ');
+  return t(track.title) + ' · ' + group;
 }
 
 function frame(title, limit, content) {

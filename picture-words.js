@@ -6,6 +6,7 @@ import { rControlledCards } from './r-controlled.js';
 import { expandedCards } from './expanded-words.js';
 import { consonantCombinations, consonantCombinationCards } from './consonant-combinations.js';
 import { blendCards } from './blends.js';
+import { extraBlendCards } from './blends-extra.js';
 
 // Row order matches the 5 × 3 illustration sheet.
 // Definitions are ordered English, Simplified Chinese, Traditional Chinese.
@@ -32,7 +33,7 @@ const languageOrder = Object.keys(languages);
 const consonantOrder = Object.values(consonantCombinations).flat();
 
 export function getWordCard(word, language) {
-  const entry = blendCards[word] || expandedCards[word] || rControlledCards[word] || extraVowelCards[word] || vowelTeamCards[word] || additionalPictureWords[word];
+  const entry = blendCards[word] || extraBlendCards[word] || expandedCards[word] || rControlledCards[word] || extraVowelCards[word] || vowelTeamCards[word] || additionalPictureWords[word];
   const consonantCard = consonantCombinationCards[word];
   const index = consonantOrder.indexOf(word);
   const sheet = Math.floor(index / 15) + 1;
