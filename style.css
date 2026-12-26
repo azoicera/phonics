@@ -123,9 +123,10 @@ svg { width: 23px; height: 23px; flex: none; }
 .art.team-art { background: radial-gradient(ellipse at bottom, #b1c8ed, #ede5fa 78%); }
 .art.r-art { background: radial-gradient(ellipse at bottom, #edb795, #f8e2cb 78%); }
 .art.team-art b { font-size: clamp(16px, 4vw, 40px); }
-.wide-word { gap: clamp(5px, 1.8vw, 15px); }
+.wide-word { gap: clamp(5px, 1.8vw, 15px); max-width: 100%; }
 .wide-word :is(.slot, .tile, .tile-placeholder) {
   width: clamp(40px, 12vw, 76px);
+  min-width: 0;
   height: clamp(45px, 12vw, 76px);
   border-radius: 12px;
 }

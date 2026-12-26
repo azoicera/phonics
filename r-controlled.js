@@ -1,10 +1,16 @@
-export const rControlled = {
+import { expandedGroups } from './expanded-words.js';
+
+const baseRControlled = {
   ar: ["car","star","park","farm","barn"],
   or: ["fork","corn","horn","storm","port"],
   er: ["fern","herd","perch","herb","serve"],
   ir: ["bird","dirt","shirt","skirt","stir"],
   ur: ["fur","curl","turn","surf","burn"],
 };
+
+export const rControlled = Object.fromEntries(Object.entries(baseRControlled).map(
+  ([group, list]) => [group, [...list, ...expandedGroups[group]]],
+));
 
 export const rControlledCards = {
   car: {"image":"./pictures/r-controlled-1.jpg","cell":0,"meaning":["A vehicle with wheels that people drive.","汽车，可以开的四轮交通工具。","汽車，可以開的四輪交通工具。"]},

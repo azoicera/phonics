@@ -3,6 +3,7 @@ import { additionalPictureWords } from './picture-words-extra.js';
 import { vowelTeamCards } from './vowel-teams.js';
 import { extraVowelCards } from './vowel-teams-extra.js';
 import { rControlledCards } from './r-controlled.js';
+import { expandedCards } from './expanded-words.js';
 
 // Row order matches the 5 × 3 illustration sheet.
 // Definitions are ordered English, Simplified Chinese, Traditional Chinese.
@@ -28,7 +29,7 @@ const sampleOrder = Object.keys(pictureWords);
 const languageOrder = Object.keys(languages);
 
 export function getWordCard(word, language) {
-  const entry = rControlledCards[word] || extraVowelCards[word] || vowelTeamCards[word] || additionalPictureWords[word];
+  const entry = expandedCards[word] || rControlledCards[word] || extraVowelCards[word] || vowelTeamCards[word] || additionalPictureWords[word];
   const cell = entry ? entry.cell : sampleOrder.indexOf(word);
   const meanings = entry ? entry.meaning : pictureWords[word];
   if (!meanings) return null;

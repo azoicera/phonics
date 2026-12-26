@@ -1,6 +1,7 @@
 import { extraVowelTeams } from './vowel-teams-extra.js';
+import { expandedGroups } from './expanded-words.js';
 
-export const vowelTeams = {
+const baseVowelTeams = {
   ai: ["rain","mail","nail","sail","tail","rail","pail","bait","chain","paint"],
   oa: ["boat","coat","goat","road","soap","loaf","toad","coal","oak","float"],
   ee: ["bee","tree","feet","seed","see","keep","deep","green","sheep","sleep"],
@@ -9,11 +10,15 @@ export const vowelTeams = {
   ...extraVowelTeams,
 };
 
+export const vowelTeams = Object.fromEntries(Object.entries(baseVowelTeams).map(
+  ([group, list]) => [group, [...list, ...expandedGroups[group]]],
+));
+
 export const vowelSoundGroups = {
-  'oo-moon': ['moon', 'food', 'pool', 'cool', 'boot'],
-  'oo-book': ['book', 'cook', 'foot', 'wood', 'hood'],
-  'ow-snow': ['snow', 'blow', 'grow', 'low', 'slow'],
-  'ow-cow': ['cow', 'how', 'now', 'owl', 'town'],
+  'oo-moon': ['moon', 'food', 'pool', 'cool', 'boot', 'broom', 'scoop'],
+  'oo-book': ['book', 'cook', 'foot', 'wood', 'hood', 'hook'],
+  'ow-snow': ['snow', 'blow', 'grow', 'low', 'slow', 'bowl', 'flow'],
+  'ow-cow': ['cow', 'how', 'now', 'owl', 'town', 'crown'],
 };
 
 export const vowelTeamCards = {
