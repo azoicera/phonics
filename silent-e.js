@@ -1,11 +1,11 @@
 export const silentE = {
-  a_e: ['cape', 'cake', 'gate', 'tape', 'blade', 'plate', 'plane'],
-  i_e: ['kite', 'lime', 'bike', 'smile', 'white'],
-  o_e: ['hose', 'cone', 'stone', 'bone', 'phone'],
-  'u_e · /juː/': ['cube', 'cute'],
-  'u_e · /uː/': ['flute', 'rule', 'plume'],
-  e_e: ['theme'],
-  exceptions: ['have', 'give'],
+  a_e: ['cape', 'cake', 'gate', 'tape', 'blade', 'plate', 'plane', 'game'],
+  i_e: ['kite', 'lime', 'bike', 'smile', 'white', 'hide', 'ride', 'five'],
+  o_e: ['hose', 'cone', 'stone', 'bone', 'phone', 'home', 'rope', 'note'],
+  'u_e · /juː/': ['cube', 'cute', 'mute', 'fuse', 'mule', 'fume', 'amuse', 'excuse'],
+  'u_e · /uː/': ['flute', 'rule', 'plume', 'rude', 'prune', 'brute', 'crude', 'spruce'],
+  e_e: ['theme', 'these', 'scene', 'complete', 'extreme'],
+  exceptions: ['have', 'give', 'love', 'come', 'some', 'done', 'gone', 'lose'],
 };
 
 export const silentEExamples = {
@@ -40,3 +40,33 @@ export const silentECards = Object.fromEntries([
   word,
   { image: './pictures/silent-e-' + (Math.floor(index / 15) + 1) + '.jpg', cell: index % 15, meaning },
 ]));
+
+Object.assign(silentECards, {
+  game: { image: './pictures/supplement-silent-e-1.jpg', cell: 0, meaning: ["Something played for fun.","游戏","遊戲"] },
+  hide: { image: './pictures/supplement-silent-e-1.jpg', cell: 1, meaning: ["Go where others cannot see you.","躲藏","躲藏"] },
+  ride: { image: './pictures/supplement-silent-e-1.jpg', cell: 2, meaning: ["Travel on a bike or animal.","骑行","騎乘"] },
+  five: { image: './pictures/supplement-silent-e-1.jpg', cell: 3, meaning: ["The number 5.","五","五"] },
+  home: { image: './pictures/supplement-silent-e-1.jpg', cell: 4, meaning: ["The place where you live.","家","家"] },
+  rope: { image: './pictures/supplement-silent-e-1.jpg', cell: 5, meaning: ["A strong, thick cord.","绳子","繩子"] },
+  note: { image: './pictures/supplement-silent-e-1.jpg', cell: 6, meaning: ["A short written message.","便条","便條"] },
+  mute: { image: './pictures/supplement-silent-e-1.jpg', cell: 7, meaning: ["Turn the sound off.","静音","靜音"] },
+  fuse: { image: './pictures/supplement-silent-e-1.jpg', cell: 8, meaning: ["A safety part that cuts off electricity if too much flows.","保险丝","保險絲"] },
+  mule: { image: './pictures/supplement-silent-e-1.jpg', cell: 9, meaning: ["An animal whose parents are a horse and a donkey.","骡子","騾子"] },
+  fume: { image: './pictures/supplement-silent-e-1.jpg', cell: 10, meaning: ["A strong-smelling gas or vapour.","烟气","煙氣"] },
+  amuse: { image: './pictures/supplement-silent-e-1.jpg', cell: 11, meaning: ["Make someone smile or laugh.","逗乐","逗樂"] },
+  excuse: { image: './pictures/supplement-silent-e-1.jpg', cell: 12, meaning: ["Let someone leave or forgive them for a small problem.","准许离开；原谅","准許離開；原諒"] },
+  rude: { image: './pictures/supplement-silent-e-1.jpg', cell: 13, meaning: ["Not polite.","没礼貌的","沒禮貌的"] },
+  prune: { image: './pictures/supplement-silent-e-1.jpg', cell: 14, meaning: ["A dried plum.","西梅干","西梅乾"] },
+  brute: { image: './pictures/supplement-silent-e-2.jpg', cell: 0, meaning: ["A person or creature who acts roughly.","粗暴的人或生物","粗暴的人或生物"] },
+  crude: { image: './pictures/supplement-silent-e-2.jpg', cell: 1, meaning: ["Roughly made and not carefully finished.","粗糙的","粗糙的"] },
+  spruce: { image: './pictures/supplement-silent-e-2.jpg', cell: 2, meaning: ["An evergreen tree with needles.","云杉","雲杉"] },
+  scene: { image: './pictures/supplement-silent-e-2.jpg', cell: 3, meaning: ["A view of a place or event.","景象","景象"] },
+  complete: { image: './pictures/supplement-silent-e-2.jpg', cell: 4, meaning: ["With nothing left to finish.","完整的；完成的","完整的；完成的"] },
+  extreme: { image: './pictures/supplement-silent-e-2.jpg', cell: 5, meaning: ["Much greater than usual.","极端的","極端的"] },
+  love: { image: './pictures/supplement-silent-e-2.jpg', cell: 6, meaning: ["Care very deeply about someone.","爱","愛"] },
+  come: { image: './pictures/supplement-silent-e-2.jpg', cell: 7, meaning: ["Move towards the speaker.","过来","過來"] },
+  some: { image: './pictures/supplement-silent-e-2.jpg', cell: 8, meaning: ["An amount or number that is not exact.","一些","一些"] },
+  done: { image: './pictures/supplement-silent-e-2.jpg', cell: 9, meaning: ["Finished.","做完了","做完了"] },
+  gone: { image: './pictures/supplement-silent-e-2.jpg', cell: 10, meaning: ["No longer here.","已经离开；不见了","已經離開；不見了"] },
+  lose: { image: './pictures/supplement-silent-e-2.jpg', cell: 11, meaning: ["Become unable to find something.","丢失","遺失"] },
+});
