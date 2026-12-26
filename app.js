@@ -9,6 +9,7 @@ import { blends } from './blends.js';
 import { silentE, silentEExamples } from './silent-e.js';
 import { advancedConsonants } from './advanced-consonants.js';
 import { moreVowels, moreVowelTargets } from './vowels-more.js';
+import { quietLetters, quietLetterHints } from './quiet-letters.js';
 
 const app = document.querySelector('#app');
 const settingsPanel = document.querySelector('#settings');
@@ -21,6 +22,7 @@ const iceLimit = 3;
 const iceEnabled = false;
 const opener = ['bed', 'cat', 'pet'];
 const groupedPractices = {
+  'quiet-letters': { bank: quietLetters, title: 'quietLetters', choose: 'chooseQuietLetters', mixed: 'mixedQuietLetters', offset: 'mixed-quiet-letters', splitOnly: true, readFirst: true, hints: quietLetterHints },
   'vowels-more': { bank: moreVowels, title: 'moreVowels', choose: 'chooseMoreVowels', mixed: 'mixedMoreVowels', offset: 'mixed-more-vowels', targets: moreVowelTargets },
   'advanced-consonants': { bank: advancedConsonants, title: 'advancedConsonants', choose: 'chooseAdvancedConsonants', mixed: 'mixedAdvancedConsonants', offset: 'mixed-advanced-consonants', patterns: ['tch', 'dge', 'ff', 'll', 'ss', 'zz'] },
   'silent-e': { bank: silentE, title: 'silentEMode', choose: 'chooseSilentE', mixed: 'mixedSilentE', offset: 'mixed-silent-e-group', splitOnly: true, readFirst: true, mixedGroups: Object.keys(silentE).filter(key => key !== 'exceptions' && key !== 'e_e') },
@@ -32,6 +34,7 @@ const groupedPractices = {
 const extensionModes = [
   ['advanced-consonants', ['qu', 'tch', 'dge'], 'advancedConsonantDescription'],
   ['vowels-more', ['au', 'ey', 'ear'], 'moreVowelsDescription'],
+  ['quiet-letters', ['kn', 'wr', 'mb'], 'quietLettersDescription'],
 ];
 let game;
 let choosingPractice;
@@ -315,12 +318,14 @@ function renderSpelling() {
   }
   const readingEnabled = groupedPractices[game.practice]?.readFirst;
   if (game.reading) {
-    const [comparison, sentence] = silentEExamples[game.word] || [];
-    const pair = silentEPair();
+    const track = groupedPractices[game.practice];
+    const [comparison, sentence] = (game.practice === 'silent-e' && silentEExamples[game.word]) || [];
+    const pair = track.hints?.[game.word] || silentEPair();
     const word = [...game.word].map((letter, index) =>
       pair.includes(index) ? '<span class="silent-e-pair">' + letter + '</span>' : letter).join('');
     app.innerHTML = frame(spellingTitle(), practiceLimit(),
       '<p>' + t('readPrompt') + '</p><h2 class="read-word" lang="en">' + word + '</h2>' +
+      (track.hints ? '<p>' + t('quietLettersHint') + '</p>' : '') +
       (comparison ? '<p lang="en">' + comparison + '</p>' : '') +
       (sentence ? '<p lang="en">' + sentence + '</p>' : '') +
       '<button class="sound" data-action="play">' + icons.speaker + t(audioFailed ? 'retryAudio' : 'listen') + '</button>' +
