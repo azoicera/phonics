@@ -6,6 +6,7 @@ import { vowelTeams, vowelSoundGroups } from './vowel-teams.js';
 import { rControlled } from './r-controlled.js';
 import { consonantCombinations } from './consonant-combinations.js';
 import { blends } from './blends.js';
+import { silentE, silentEExamples } from './silent-e.js';
 
 const app = document.querySelector('#app');
 const settingsPanel = document.querySelector('#settings');
@@ -18,6 +19,7 @@ const iceLimit = 3;
 const iceEnabled = false;
 const opener = ['bed', 'cat', 'pet'];
 const groupedPractices = {
+  'silent-e': { bank: silentE, title: 'silentEMode', choose: 'chooseSilentE', mixed: 'mixedSilentE', offset: 'mixed-silent-e-group', splitOnly: true, readFirst: true, mixedGroups: Object.keys(silentE).filter(key => key !== 'exceptions' && key !== 'e_e') },
   blends: { bank: blends, title: 'blendMode', choose: 'chooseBlends', mixed: 'mixedBlends', offset: 'mixed-blend-group', splitOnly: true },
   teams: { bank: vowelTeams, sounds: vowelSoundGroups, title: 'vowelMode', choose: 'chooseVowels', mixed: 'mixedVowels', offset: 'mixed-team-group' },
   'r-controlled': { bank: rControlled, title: 'rMode', choose: 'chooseR', mixed: 'mixedR', offset: 'mixed-r-group' },
@@ -159,6 +161,7 @@ function home() {
     '<button class="mode blue" data-action="r-controlled"><div class="art alphabet team-art r-art" aria-hidden="true"><b>ar</b><b>or</b><b>er</b></div><div class="card-copy"><h2>' + t('rMode') + '</h2><p>' + t('rDescription') + '</p><span class="card-arrow" aria-hidden="true">→</span></div></button>' +
     '<button class="mode blue" data-action="consonants"><div class="art alphabet team-art" aria-hidden="true"><b>ch</b><b>sh</b><b>th</b></div><div class="card-copy"><h2>' + t('consonantMode') + '</h2><p>' + t('consonantDescription') + '</p><span class="card-arrow" aria-hidden="true">→</span></div></button>' +
     '<button class="mode blue" data-action="blends"><div class="art alphabet team-art" aria-hidden="true"><b>bl</b><b>tr</b><b>st</b></div><div class="card-copy"><h2>' + t('blendMode') + '</h2><p>' + t('blendDescription') + '</p><span class="card-arrow" aria-hidden="true">→</span></div></button>' +
+    '<button class="mode blue" data-action="silent-e"><div class="art alphabet team-art" aria-hidden="true"><b>a_e</b><b>i_e</b></div><div class="card-copy"><h2>' + t('silentEMode') + '</h2><p>' + t('silentEDescription') + '</p><span class="card-arrow" aria-hidden="true">→</span></div></button>' +
     (iceEnabled ? '<button class="mode blue" data-action="ice"><div class="art crystal" aria-hidden="true"><i></i><i></i><i></i><b>✦</b></div><div class="card-copy"><h2>读单词消冰块</h2><p>读出冰块上的词，融化冰块。</p><span class="card-arrow" aria-hidden="true">→</span></div></button>' : '') + '</div>';
 }
 
@@ -181,7 +184,7 @@ function renderGroupChoices(practice) {
     '<div class="team-groups">' + groupButton('both', bank.both, t('blendBoth')) + '</div>' : '';
   app.innerHTML = '<nav><button class="back" data-action="home">← ' + t('home') + '</button></nav>' +
     '<section class="stage team-picker"><h1>' + t(choose) + '</h1>' +
-    (blendGroups || '<div class="team-groups">' + Object.entries(bank).map(([name, list]) => groupButton(name, list, name === 'th-voiceless' ? 'th · voiceless' : name === 'th-voiced' ? 'th · voiced' : name)).join('') + '</div>') +
+    (blendGroups || '<div class="team-groups">' + Object.entries(bank).map(([name, list]) => groupButton(name, list, name === 'th-voiceless' ? 'th · voiceless' : name === 'th-voiced' ? 'th · voiced' : name === 'exceptions' ? t('exceptionWords') : name)).join('') + '</div>') +
     (sounds ? '<h2>' + t('chooseSound') + '</h2><div class="team-groups">' +
     Object.entries(sounds).map(([name, list]) => groupButton(name, list, name.replace('-', ' · '))).join('') + '</div>' : '') +
     '<button class="primary" data-action="team-group" data-group="mixed">' + t(mixed) + ' · ' +
@@ -197,6 +200,7 @@ function spellingTitle() {
   if (!track) return t('cvcMode');
   if (game.teamGroup === 'mixed') return t(track.mixed);
   if (game.teamGroup === 'both') return t('blendBoth');
+  if (game.teamGroup === 'exceptions') return t('exceptionWords');
   const group = game.teamGroup.startsWith('end-') ? game.teamGroup.slice(3) : game.teamGroup.replace('-', ' · ');
   return t(track.title) + ' · ' + group;
 }
@@ -227,11 +231,20 @@ function shuffled(items) {
 
 function groupedDeck(track, group) {
   if (group !== 'mixed') return shuffled(track.sounds?.[group] || track.bank[group]);
-  const groups = Object.keys(track.bank);
+  const groups = track.mixedGroups || Object.keys(track.bank);
   const startGroup = offsets[track.offset] || 0;
-  const deck = Array.from({ length: spellingLimit }, (_, index) =>
-    takeWord(groups[(startGroup + index) % groups.length], track.bank));
-  offsets[track.offset] = (startGroup + deck.length) % groups.length;
+  const deck = [];
+  let index = startGroup;
+  while (deck.length < spellingLimit) {
+    const key = groups[index++ % groups.length];
+    if (track.bank[key].every(word => deck.includes(word))) continue;
+    let word;
+    do {
+      word = takeWord(key, track.bank);
+    } while (deck.includes(word));
+    deck.push(word);
+  }
+  offsets[track.offset] = index % groups.length;
   saveOffsets();
   return deck;
 }
@@ -259,7 +272,7 @@ function spellingRound() {
   do {
     letters = shuffled(tiles);
   } while (letters.map(tile => tile.letter).join('') === word);
-  Object.assign(game, {word, letters, slots: Array(units.length).fill(null), selected: null, solved: false, audioFailed: false, feedback: 'instructions'});
+  Object.assign(game, {word, letters, slots: Array(units.length).fill(null), selected: null, solved: false, audioFailed: false, feedback: 'instructions', reading: false});
   renderSpelling();
 }
 
@@ -285,12 +298,28 @@ function renderSpelling() {
     renderPictureWord();
     return;
   }
+  const readingEnabled = groupedPractices[game.practice]?.readFirst;
+  if (game.reading) {
+    const [comparison, sentence] = silentEExamples[game.word] || [];
+    const pair = silentEPair();
+    const word = [...game.word].map((letter, index) =>
+      pair.includes(index) ? '<span class="silent-e-pair">' + letter + '</span>' : letter).join('');
+    app.innerHTML = frame(spellingTitle(), practiceLimit(),
+      '<p>' + t('readPrompt') + '</p><h2 class="read-word" lang="en">' + word + '</h2>' +
+      (comparison ? '<p lang="en">' + comparison + '</p>' : '') +
+      (sentence ? '<p lang="en">' + sentence + '</p>' : '') +
+      '<button class="sound" data-action="play">' + icons.speaker + t(audioFailed ? 'retryAudio' : 'listen') + '</button>' +
+      '<div class="feedback" role="status">' + (audioFailed ? t('audioFailed') : '') + '</div>' +
+      '<button class="primary" data-action="toggle-reading">' + t('spellWord') + '</button>');
+    return;
+  }
   const filled = slots.every(Boolean);
+  const pair = silentEPair();
   const layout = letters.length > 3 ? ' wide-word' : '';
   app.innerHTML = frame(spellingTitle(), practiceLimit(),
     '<button class="sound" data-action="play">' + icons.speaker + t(audioFailed ? 'retryAudio' : 'listen') + '</button>' +
     '<div class="slots' + layout + '" aria-label="' + t('slots') + '">' + slots.map((tile, i) =>
-      '<button class="slot ' + (tile ? 'occupied' : '') + (tile && tile.letter.length > 1 ? ' combination' : '') + (tile && tile.id === selected ? ' selected' : '') + '" data-slot="' + i +
+      '<button class="slot ' + (tile ? 'occupied' : '') + (pair.includes(i) ? ' silent-e-pair' : '') + (tile && tile.letter.length > 1 ? ' combination' : '') + (tile && tile.id === selected ? ' selected' : '') + '" data-slot="' + i +
       '" aria-label="' + t(tile ? 'filledSlot' : 'emptySlot', { number: i + 1, letter: tile?.letter }) + '"' + (solved ? ' disabled' : '') + '>' +
       (tile?.letter || '<span aria-hidden="true">' + (i + 1) + '</span>') + '</button>').join('') + '</div>' +
     '<div class="tray' + layout + '" data-tray aria-label="' + t('tiles') + '">' + letters.map(tile =>
@@ -299,7 +328,14 @@ function renderSpelling() {
       '" data-tile="' + tile.id + '">' + tile.letter + '</button>').join('') + '</div>' +
     '<div class="feedback" id="feedback" role="status">' + t(feedback) + '</div>' +
     '<button class="primary" data-action="submit"' + (filled ? '' : ' disabled') + '>' + t('submit') + '</button>' +
-    (audioFailed ? '<button class="plain" data-action="skip">' + t('skip') + '</button>' : ''));
+    (audioFailed ? '<button class="plain" data-action="skip">' + t('skip') + '</button>' : '') +
+    (readingEnabled ? '<button class="plain" data-action="toggle-reading">' + t('readWord') + '</button>' : ''));
+}
+
+function silentEPair() {
+  if (game.practice !== 'silent-e' || silentE.exceptions.includes(game.word)) return [];
+  const end = game.word.length - 1;
+  return [end - 2, end];
 }
 
 function renderPictureWord() {
@@ -568,6 +604,7 @@ app.addEventListener('click', event => {
     case 'r-controlled':
     case 'consonants':
     case 'blends':
+    case 'silent-e':
       renderGroupChoices(button.dataset.action);
       break;
     case 'team-group': {
@@ -580,6 +617,11 @@ app.addEventListener('click', event => {
     }
     case 'ice': if (iceEnabled) start('ice'); break;
     case 'play': playSpelling(); break;
+    case 'toggle-reading':
+      stopAudio();
+      game.reading = !game.reading;
+      renderSpelling();
+      break;
     case 'submit': submit(); break;
     case 'next': advance(); break;
     case 'skip': advance(true); break;

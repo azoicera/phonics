@@ -12,6 +12,14 @@ export const voices = {
 };
 
 const copy = {
+  silentEMode: ['Silent e', '词尾不发音的 e', '字尾不發音的 e'],
+  silentEDescription: ['Practise long vowels in words like cape and kite.', '练习 cape、kite 等词里的长元音。', '練習 cape、kite 等單字裡的長母音。'],
+  chooseSilentE: ['Choose a silent-e group', '选择 silent e 分组', '選擇 silent e 分組'],
+  mixedSilentE: ['Mixed silent-e practice', 'Silent e 混合练习', 'Silent e 混合練習'],
+  readPrompt: ['Read the word aloud, then listen to check.', '先读出来，再听示范。', '先讀出來，再聽示範。'],
+  readWord: ['Read the word', '看词读', '看單字讀'],
+  spellWord: ['Spell the word', '听音拼词', '聽音拼字'],
+  exceptionWords: ['Common exceptions', '常见例外词', '常見例外字'],
   blendMode: ['Consonant blends', '辅音连缀', '子音連綴'],
   blendDescription: ['Listen for each consonant in blends like bl and st.', '听清 bl、st 等连缀里的每个辅音。', '聽清 bl、st 等連綴裡的每個子音。'],
   chooseBlends: ['Choose a consonant blend', '选择辅音连缀', '選擇子音連綴'],

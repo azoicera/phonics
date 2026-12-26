@@ -67,6 +67,9 @@ svg { width: 23px; height: 23px; flex: none; }
 .tile, .slot.occupied { background: #fff8e2; border: 2px solid #e3bf80; box-shadow: 0 4px 0 #dbb781; }
 .tile.selected, .slot.selected { outline: 3px solid #af5037; outline-offset: 2px; }
 .slot.combination, .tile.combination { color: #c53d48; }
+.slot.silent-e-pair { border-color: #c53d48; }
+.read-word { font-size: clamp(2.4rem, 9vw, 4rem); }
+.read-word .silent-e-pair { color: #c53d48; text-decoration: underline; }
 .ghost { position: fixed; z-index: 9; pointer-events: none; transform: translate(-50%, -50%) rotate(-6deg); box-shadow: 0 10px 25px #4b331a45; }
 .feedback { min-height: 24px; margin: 10px 0 1px; color: #344a42; font-weight: 650; }
 .stars { font-size: 35px; color: #aa5c04; line-height: 1.25; animation: reveal .24s ease-out; }
