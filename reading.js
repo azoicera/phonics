@@ -13,6 +13,7 @@ export const readingCards = {
   mat: { cell: 8, image: './pictures/reading-1.jpg', meaning: ['A small rug or pad.', '垫子。', '墊子。'] },
   on: { cell: 8, image: './pictures/reading-1.jpg', meaning: ['Resting on top of something, like the cat on the mat.', '在……上面。', '在……上面。'] },
   pond: { cell: 9, image: './pictures/reading-1.jpg', meaning: ['A small area of still water.', '池塘。', '池塘。'] },
+  fell: { cell: 0, image: './pictures/supplement-fell.jpg', columns: 1, rows: 1, meaning: ['Moved down to the ground. The past tense of fall.', '掉下来了；fall 的过去式。', '掉下來了；fall 的過去式。'] },
 };
 
 export const passages = [
@@ -23,17 +24,17 @@ export const passages = [
   },
   {
     id: 'frog-jump', level: 'readingLevel2', title: 'The frog',
-    sentences: ['The frog can jump.', 'The frog can swim.'], dictation: 1,
+    sentences: ['The frog can jump.', 'The frog can swim.', 'The frog can hop.'], dictation: 1,
     question: 'Who can swim?', options: ['cat', 'fox', 'frog'], answer: 'frog', review: 'blends',
   },
   {
     id: 'kite-gate', level: 'readingLevel3', title: 'The kite',
-    sentences: ['The kite flew.', 'The kite hit the gate.'], dictation: 1,
+    sentences: ['The kite flew.', 'The kite hit the gate.', 'The kite fell.'], dictation: 1,
     question: 'What hit the gate?', options: ['kite', 'hat', 'truck'], answer: 'kite', review: 'silent-e',
   },
   {
     id: 'dogs-ran', level: 'readingLevel3', title: 'The dogs',
-    sentences: ['The cat jumped.', 'The dogs ran.'], dictation: 0,
+    sentences: ['The cat jumped.', 'The dogs ran.', 'The dogs can run.'], dictation: 0,
     question: 'Who jumped?', options: ['cat', 'dogs', 'frog'], answer: 'cat', review: 'word-parts',
   },
 ];

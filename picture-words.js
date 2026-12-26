@@ -54,8 +54,8 @@ export function getWordCard(word, language) {
     image: usesConsonantSheet ? './pictures/consonants-' + sheet + '.jpg' :
       entry?.image || './pictures/cvc-sheet' + (entry ? '-' + entry.sheet : '') + '.jpg',
     singleRow: usesConsonantSheet && sheet === 6,
-    x: (cell % columns) * 100 / (columns - 1),
-    y: Math.floor(cell / columns) * 100 / (rows - 1),
+    x: columns > 1 ? (cell % columns) * 100 / (columns - 1) : 0,
+    y: rows > 1 ? Math.floor(cell / columns) * 100 / (rows - 1) : 0,
     backgroundSize: entry?.columns ? columns * 100 + '% ' + rows * 100 + '%' : '',
     definition: meanings[languageOrder.indexOf(language)],
   };
