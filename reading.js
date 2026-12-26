@@ -1,14 +1,19 @@
 export const reviewWords = {
-  cvc: ['fox', 'mat', 'cap', 'sit', 'dog', 'hop'],
-  blends: ['frog', 'pond', 'plant', 'hand', 'block'],
-  digraphs: ['ship', 'think', 'this', 'duck', 'sing'],
-  'vowel-teams': ['rain', 'boat', 'book', 'moon', 'bread'],
-  'silent-e': ['kite', 'gate', 'cake', 'cube', 'flute'],
-  'r-controlled': ['car', 'bird', 'fork', 'fern', 'fur'],
-  'word-parts': ['jumped', 'played', 'dogs', 'runs', 'washes'],
+  cvc: ['fox', 'mat', 'cap', 'sit', 'dog', 'hop', 'bed', 'pig'],
+  blends: ['frog', 'pond', 'plant', 'hand', 'block', 'flag', 'swim', 'trust'],
+  digraphs: ['ship', 'think', 'this', 'duck', 'sing', 'chin', 'brush', 'wheel'],
+  'vowel-teams': ['rain', 'boat', 'book', 'moon', 'bread', 'seed', 'soap', 'boil'],
+  'silent-e': ['kite', 'gate', 'cake', 'cube', 'flute', 'hope', 'bike', 'plane'],
+  'r-controlled': ['car', 'bird', 'fork', 'fern', 'fur', 'star', 'storm', 'shirt'],
+  'word-parts': ['jumped', 'played', 'dogs', 'runs', 'washes', 'wanted', 'brushes', 'happiest'],
 };
 
 export const readingCards = {
+  ...Object.fromEntries(Object.entries({
+    trust: ['Believe that someone will do what is right or safe.', '信任。', '信任。'],
+    hope: ['Want something to happen and believe that it could.', '希望。', '希望。'],
+    brushes: ['More than one tool with bristles.', '多把刷子。', '多把刷子。'],
+  }).map(([word, meaning], cell) => [word, { cell, image: './pictures/supplement-review.jpg', columns: 3, rows: 1, meaning }])),
   fox: { cell: 6, image: './pictures/reading-1.jpg', meaning: ['A wild animal with a bushy tail.', '狐狸。', '狐狸。'] },
   mat: { cell: 8, image: './pictures/reading-1.jpg', meaning: ['A small rug or pad.', '垫子。', '墊子。'] },
   on: { cell: 8, image: './pictures/reading-1.jpg', meaning: ['Resting on top of something, like the cat on the mat.', '在……上面。', '在……上面。'] },
