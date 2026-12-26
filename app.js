@@ -7,6 +7,7 @@ import { rControlled } from './r-controlled.js';
 import { consonantCombinations } from './consonant-combinations.js';
 import { blends } from './blends.js';
 import { silentE, silentEExamples } from './silent-e.js';
+import { advancedConsonants } from './advanced-consonants.js';
 
 const app = document.querySelector('#app');
 const settingsPanel = document.querySelector('#settings');
@@ -19,12 +20,16 @@ const iceLimit = 3;
 const iceEnabled = false;
 const opener = ['bed', 'cat', 'pet'];
 const groupedPractices = {
+  'advanced-consonants': { bank: advancedConsonants, title: 'advancedConsonants', choose: 'chooseAdvancedConsonants', mixed: 'mixedAdvancedConsonants', offset: 'mixed-advanced-consonants', patterns: ['tch', 'dge', 'ff', 'll', 'ss', 'zz'] },
   'silent-e': { bank: silentE, title: 'silentEMode', choose: 'chooseSilentE', mixed: 'mixedSilentE', offset: 'mixed-silent-e-group', splitOnly: true, readFirst: true, mixedGroups: Object.keys(silentE).filter(key => key !== 'exceptions' && key !== 'e_e') },
   blends: { bank: blends, title: 'blendMode', choose: 'chooseBlends', mixed: 'mixedBlends', offset: 'mixed-blend-group', splitOnly: true },
   teams: { bank: vowelTeams, sounds: vowelSoundGroups, title: 'vowelMode', choose: 'chooseVowels', mixed: 'mixedVowels', offset: 'mixed-team-group' },
   'r-controlled': { bank: rControlled, title: 'rMode', choose: 'chooseR', mixed: 'mixedR', offset: 'mixed-r-group' },
   consonants: { bank: consonantCombinations, title: 'consonantMode', choose: 'chooseConsonants', mixed: 'mixedConsonants', offset: 'mixed-consonant-group' },
 };
+const extensionModes = [
+  ['advanced-consonants', ['qu', 'tch', 'dge'], 'advancedConsonantDescription'],
+];
 let game;
 let choosingPractice;
 let playback = 0;
@@ -162,6 +167,11 @@ function home() {
     '<button class="mode blue" data-action="consonants"><div class="art alphabet team-art" aria-hidden="true"><b>ch</b><b>sh</b><b>th</b></div><div class="card-copy"><h2>' + t('consonantMode') + '</h2><p>' + t('consonantDescription') + '</p><span class="card-arrow" aria-hidden="true">→</span></div></button>' +
     '<button class="mode blue" data-action="blends"><div class="art alphabet team-art" aria-hidden="true"><b>bl</b><b>tr</b><b>st</b></div><div class="card-copy"><h2>' + t('blendMode') + '</h2><p>' + t('blendDescription') + '</p><span class="card-arrow" aria-hidden="true">→</span></div></button>' +
     '<button class="mode blue" data-action="silent-e"><div class="art alphabet team-art" aria-hidden="true"><b>a_e</b><b>i_e</b></div><div class="card-copy"><h2>' + t('silentEMode') + '</h2><p>' + t('silentEDescription') + '</p><span class="card-arrow" aria-hidden="true">→</span></div></button>' +
+    extensionModes.map(([id, examples, description]) =>
+      '<button class="mode blue" data-action="' + id + '"><div class="art alphabet team-art" aria-hidden="true">' +
+      examples.map(example => '<b>' + example + '</b>').join('') + '</div><div class="card-copy"><h2>' +
+      t(groupedPractices[id].title) + '</h2><p>' + t(description) +
+      '</p><span class="card-arrow" aria-hidden="true">→</span></div></button>').join('') +
     (iceEnabled ? '<button class="mode blue" data-action="ice"><div class="art crystal" aria-hidden="true"><i></i><i></i><i></i><b>✦</b></div><div class="card-copy"><h2>读单词消冰块</h2><p>读出冰块上的词，融化冰块。</p><span class="card-arrow" aria-hidden="true">→</span></div></button>' : '') + '</div>';
 }
 
@@ -280,7 +290,7 @@ function spellingUnits(word) {
   if (preferences.combinationMode !== 'merged' || !game.practice || game.practice === 'cvc') return [...word];
   const track = groupedPractices[game.practice];
   if (track.splitOnly) return [...word];
-  const patterns = Object.keys(track.bank)
+  const patterns = (track.patterns || Object.keys(track.bank))
     .map(pattern => pattern.split('-')[0])
     .sort((a, b) => b.length - a.length);
   const units = [];
@@ -597,16 +607,13 @@ app.addEventListener('click', event => {
     else if (game.selected !== null) place(game.selected, index);
     return;
   }
+  if (Object.hasOwn(groupedPractices, button.dataset.action)) {
+    renderGroupChoices(button.dataset.action);
+    return;
+  }
   switch (button.dataset.action) {
     case 'home': home(); break;
     case 'spelling': start('spelling'); break;
-    case 'teams':
-    case 'r-controlled':
-    case 'consonants':
-    case 'blends':
-    case 'silent-e':
-      renderGroupChoices(button.dataset.action);
-      break;
     case 'team-group': {
       const group = button.dataset.group;
       const track = groupedPractices[choosingPractice];

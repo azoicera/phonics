@@ -12,6 +12,10 @@ export const voices = {
 };
 
 const copy = {
+  advancedConsonants: ['Advanced consonants', '进阶辅音拼写', '進階子音拼寫'],
+  chooseAdvancedConsonants: ['Choose a consonant spelling', '选择辅音拼写', '選擇子音拼寫'],
+  mixedAdvancedConsonants: ['Mixed consonant spellings', '进阶辅音混合练习', '進階子音混合練習'],
+  advancedConsonantDescription: ['Practise tch, dge, soft c and g, and longer blends.', '练习 tch、dge、软音 c/g 和较长的连缀。', '練習 tch、dge、軟音 c/g 和較長的連綴。'],
   silentEMode: ['Silent e', '词尾不发音的 e', '字尾不發音的 e'],
   silentEDescription: ['Practise long vowels in words like cape and kite.', '练习 cape、kite 等词里的长元音。', '練習 cape、kite 等單字裡的長母音。'],
   chooseSilentE: ['Choose a silent-e group', '选择 silent e 分组', '選擇 silent e 分組'],
