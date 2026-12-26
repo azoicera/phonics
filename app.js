@@ -12,6 +12,7 @@ import { moreVowels, moreVowelTargets } from './vowels-more.js';
 import { quietLetters, quietLetterHints } from './quiet-letters.js';
 import { syllables, syllableDetails } from './syllables.js';
 import { wordParts, wordPartDetails } from './word-parts.js';
+import { reviewWords, passages, checkDictation } from './reading.js';
 
 const app = document.querySelector('#app');
 const settingsPanel = document.querySelector('#settings');
@@ -24,6 +25,7 @@ const iceLimit = 3;
 const iceEnabled = false;
 const opener = ['bed', 'cat', 'pet'];
 const groupedPractices = {
+  review: { bank: reviewWords, title: 'reviewMode', choose: 'chooseReview', mixed: 'mixedReview', offset: 'mixed-review-group', splitOnly: true, readFirst: true },
   'word-parts': { bank: wordParts, title: 'wordPartMode', choose: 'chooseWordParts', mixed: 'mixedWordParts', offset: 'mixed-word-parts', splitOnly: true, readFirst: true, forms: wordPartDetails },
   syllables: { bank: syllables, title: 'syllableMode', choose: 'chooseSyllables', mixed: 'mixedSyllables', offset: 'mixed-syllables', splitOnly: true, readFirst: true, parts: syllableDetails },
   'quiet-letters': { bank: quietLetters, title: 'quietLetters', choose: 'chooseQuietLetters', mixed: 'mixedQuietLetters', offset: 'mixed-quiet-letters', splitOnly: true, readFirst: true, hints: quietLetterHints },
@@ -41,6 +43,7 @@ const extensionModes = [
   ['quiet-letters', ['kn', 'wr', 'mb'], 'quietLettersDescription'],
   ['syllables', ['sun', 'set'], 'syllableDescription'],
   ['word-parts', ['play', 'ed'], 'wordPartDescription'],
+  ['review', ['cat', 'rain'], 'reviewDescription'],
 ];
 let game;
 let choosingPractice;
@@ -103,6 +106,7 @@ function closeSettings() {
   app.hidden = false;
   if (choosingPractice) renderGroupChoices(choosingPractice);
   else if (!game) home();
+  else if (game.mode === 'reading-lab') renderReading();
   else if (game.index === practiceLimit()) renderComplete();
   else if (game.mode === 'spelling') renderSpelling();
   else renderIce();
@@ -184,6 +188,9 @@ function home() {
       examples.map(example => '<b>' + example + '</b>').join('') + '</div><div class="card-copy"><h2>' +
       t(groupedPractices[id].title) + '</h2><p>' + t(description) +
       '</p><span class="card-arrow" aria-hidden="true">→</span></div></button>').join('') +
+    '<button class="mode blue" data-action="reading-lab"><div class="art alphabet team-art" aria-hidden="true"><b>Read</b></div>' +
+    '<div class="card-copy"><h2>' + t('readingMode') + '</h2><p>' + t('readingDescription') +
+    '</p><span class="card-arrow" aria-hidden="true">→</span></div></button>' +
     (iceEnabled ? '<button class="mode blue" data-action="ice"><div class="art crystal" aria-hidden="true"><i></i><i></i><i></i><b>✦</b></div><div class="card-copy"><h2>读单词消冰块</h2><p>读出冰块上的词，融化冰块。</p><span class="card-arrow" aria-hidden="true">→</span></div></button>' : '') + '</div>';
 }
 
@@ -370,22 +377,101 @@ function silentEPair() {
   return [end - 2, end];
 }
 
-function renderPictureWord() {
-  const card = getWordCard(game.word, preferences.language);
+function wordFigure(word) {
+  const card = getWordCard(word, preferences.language);
   const illustration = card ? '<div class="word-art" aria-hidden="true" style="background-image:url(' + card.image +
     ');background-position:' + card.x + '% ' + card.y + '%' +
     (card.backgroundSize ? ';background-size:' + card.backgroundSize : '') +
     (card.singleRow ? ';background-size:500% 100%;aspect-ratio:3/5;width:min(40vw, 156px)' : '') + '"></div>' : '';
   const definition = card ? '<p>' + card.definition + '</p>' : '';
 
+  return '<figure class="picture-card">' + illustration +
+    '<figcaption><h2 lang="en">' + word + '</h2>' + definition + '</figcaption></figure>';
+}
+
+function renderPictureWord() {
   app.innerHTML = frame(spellingTitle(), practiceLimit(),
-    '<figure class="picture-card">' + illustration +
-    '<figcaption><h2 lang="en">' + game.word + '</h2>' + definition + '</figcaption></figure>' +
+    wordFigure(game.word) +
     '<div class="feedback" id="feedback" role="status">' + t(game.feedback) + '</div>' +
     '<div class="stars" role="img" aria-label="' + t('stars') + '">★ ★ ★</div>' +
     '<div class="picture-actions"><button class="picture-listen" data-action="play">' + icons.speaker +
     t(game.audioFailed ? 'retryAudio' : 'listenAgain') + '</button>' +
     '<button class="primary" data-action="next">' + t('nextQuestion') + ' →</button></div>');
+}
+
+function startReading(index = 0) {
+  cancelDrag?.();
+  stopAudio();
+  stopListening();
+  choosingPractice = undefined;
+  game = { mode: 'reading-lab', index, step: 'read', word: '', typed: '', answer: '', feedback: '' };
+  renderReading();
+}
+
+function renderReading() {
+  const passage = passages[game.index];
+  const dictation = game.step === 'dictation';
+  const feedback = game.feedback ? t(game.feedback) : '';
+  const story = passage.sentences.join(' ').replace(/[A-Za-z]+/g, word =>
+    '<button type="button" class="reading-token" data-action="reading-word" data-word="' + word.toLowerCase() + '">' + word + '</button>');
+  app.innerHTML = '<nav><button class="back" data-action="home">← ' + t('home') + '</button></nav>' +
+    '<section class="stage reading-stage"><h1>' + t('readingMode') + '</h1>' +
+    '<div class="team-groups">' + passages.map((item, index) =>
+      '<button class="team-choice" data-action="reading-passage" data-index="' + index + '" aria-current="' +
+      (index === game.index ? 'true' : 'false') + '"><span>' + t(item.level) +
+      '</span><b lang="en">' + item.title + '</b></button>').join('') + '</div>' +
+    (dictation
+      ? '<h2>' + t('dictationMode') + '</h2>' +
+        '<button class="sound" data-action="reading-audio">' + icons.speaker + t('listen') + '</button>' +
+        '<form data-dictation><label for="dictation">' + t('dictationPrompt') + '</label>' +
+        '<input id="dictation" name="sentence" autocomplete="off" autocapitalize="off" spellcheck="false" required>' +
+        '<button class="primary">' + t('submit') + '</button></form>' +
+        '<button class="plain" data-action="reading-step">' + t('backToStory') + '</button>'
+      : '<p>' + t('readingInstructions') + '</p><p class="reading-story" lang="en">' + story + '</p>' +
+        '<button class="sound" data-action="reading-audio">' + icons.speaker + t('listen') + '</button>' +
+        (game.word ? wordFigure(game.word) +
+          '<button class="picture-listen" data-action="reading-word-audio">' + icons.speaker + t('listenAgain') + '</button>' : '') +
+        '<h2 lang="en">' + passage.question + '</h2><div class="team-groups">' + passage.options.map(word =>
+          '<button class="team-choice" data-action="reading-answer" data-word="' + word + '" aria-pressed="' +
+          (game.answer === word) + '"><b lang="en">' + word + '</b></button>').join('') + '</div>' +
+        '<button class="primary" data-action="reading-step">' + t('dictationMode') + '</button>') +
+    '<p class="feedback" role="status">' + feedback + '</p>' +
+    (dictation && game.feedback && game.feedback !== 'dictationCorrect' && game.feedback !== 'audioFailed'
+      ? '<button class="plain" data-action="reading-review">' + t('targetedReview') + '</button>' : '') + '</section>';
+  if (dictation) app.querySelector('#dictation').value = game.typed;
+}
+
+function readingAction({ action, index, word }) {
+  const passage = passages[game.index];
+  switch (action) {
+    case 'reading-passage': startReading(Number(index)); return;
+    case 'reading-step':
+      stopAudio();
+      game.step = game.step === 'read' ? 'dictation' : 'read';
+      game.feedback = '';
+      renderReading();
+      if (game.step === 'dictation') app.querySelector('#dictation').focus();
+      return;
+    case 'reading-word': game.word = word; renderReading(); return;
+    case 'reading-answer':
+      game.answer = word;
+      game.feedback = word === passage.answer ? 'readingCorrect' : 'readingRetry';
+      renderReading();
+      return;
+    case 'reading-review': start('spelling', 'review', passage.review); return;
+    case 'reading-audio':
+    case 'reading-word-audio': {
+      const clip = action === 'reading-word-audio' ? game.word :
+        'reading-' + passage.id + '-' + (game.step === 'dictation' ? 'sentence' : 'story');
+      const input = app.querySelector('#dictation');
+      play(clip, () => {
+        if (input) game.typed = input.value;
+        game.feedback = 'audioFailed';
+        renderReading();
+      });
+      return;
+    }
+  }
 }
 
 function place(id, destination) {
@@ -616,6 +702,10 @@ app.addEventListener('click', event => {
   if (suppressClick) return;
   const button = event.target.closest('button');
   if (!button || button.disabled) return;
+  if (game?.mode === 'reading-lab' && button.dataset.action?.startsWith('reading-')) {
+    readingAction(button.dataset);
+    return;
+  }
   if (button.dataset.tile !== undefined) {
     const id = Number(button.dataset.tile);
     game.selected = game.selected === id ? null : id;
@@ -635,6 +725,7 @@ app.addEventListener('click', event => {
   }
   switch (button.dataset.action) {
     case 'home': home(); break;
+    case 'reading-lab': startReading(); break;
     case 'spelling': start('spelling'); break;
     case 'team-group': {
       const group = button.dataset.group;
@@ -659,6 +750,16 @@ app.addEventListener('click', event => {
     case 'pause': pause(); break;
     case 'demo': demo(button.dataset.word); break;
   }
+});
+
+app.addEventListener('submit', event => {
+  if (game?.mode !== 'reading-lab' || !event.target.matches('[data-dictation]')) return;
+  event.preventDefault();
+  game.typed = app.querySelector('#dictation').value;
+  const passage = passages[game.index];
+  game.feedback = checkDictation(passage.sentences[passage.dictation], game.typed);
+  renderReading();
+  app.querySelector('#dictation').focus();
 });
 
 app.addEventListener('pointerdown', event => {

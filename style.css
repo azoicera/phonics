@@ -144,4 +144,9 @@ svg { width: 23px; height: 23px; flex: none; }
 .team-choice:hover { background: #fff2d9; }
 .team-choice b, .team-choice span { display: block; }
 .team-choice b { font-size: 21px; }
+.reading-stage [aria-current="true"], .reading-stage [aria-pressed="true"] { outline: 2px solid #58966f; }
+.reading-story { line-height: 1.8; font-size: clamp(21px, 5vw, 32px); }
+.reading-token { border: 0; border-radius: 5px; padding: 0 0.1em; background: transparent; font: inherit; color: inherit; text-decoration: underline; text-decoration-color: #58966f; text-underline-offset: 0.2em; }
+.reading-stage [data-dictation] { display: grid; max-width: 520px; gap: 10px; margin: 12px auto; }
+.reading-stage input { min-width: 0; padding: 12px; border: 1px solid #58966f; border-radius: 12px; font: inherit; }
 .team-choice span { font-size: 12px; }
