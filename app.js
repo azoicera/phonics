@@ -25,11 +25,12 @@ let playback = 0;
 let speech;
 let suppressClick = false;
 let cancelDrag;
-let preferences = { language: 'en', voice: 'us-female' };
+let preferences = { language: 'en', voice: 'us-female', combinationMode: 'split' };
 try {
   const saved = JSON.parse(localStorage.getItem('cvc-preferences'));
   if (Object.hasOwn(languages, saved?.language)) preferences.language = saved.language;
   if (Object.hasOwn(voices, saved?.voice)) preferences.voice = saved.voice;
+  if (saved?.combinationMode === 'merged') preferences.combinationMode = saved.combinationMode;
 } catch {
   // Defaults are usable even when storage is unavailable.
 }
@@ -56,6 +57,8 @@ function renderSettings() {
     options(languages, preferences.language) + '</select>' +
     '<label for="voice">' + t('voice') + '</label><select id="voice" name="voice">' +
     options(voiceLabels, preferences.voice) + '</select>' +
+    '<label for="combinationMode">' + t('combinationMode') + '</label><select id="combinationMode" name="combinationMode">' +
+    options({ split: t('combinationSplit'), merged: t('combinationMerged') }, preferences.combinationMode) + '</select>' +
     '<button class="plain" data-settings="preview">' + t('preview') + '</button>' +
     '<p id="preview-status" class="feedback" role="status"></p>' +
     '<button class="primary" data-settings="done">' + t('settingsDone') + '</button></div>';
@@ -233,13 +236,26 @@ function start(mode, practice = 'cvc', teamGroup = 'mixed') {
 function spellingRound() {
   stopAudio();
   const word = game.deck[game.index];
-  const tiles = [...word].map((letter, id) => ({letter, id}));
+  const units = spellingUnits(word);
+  const tiles = units.map((letter, id) => ({letter, id}));
   let letters;
   do {
     letters = shuffled(tiles);
   } while (letters.map(tile => tile.letter).join('') === word);
-  Object.assign(game, {word, letters, slots: Array(word.length).fill(null), selected: null, solved: false, audioFailed: false, feedback: 'instructions'});
+  Object.assign(game, {word, letters, slots: Array(units.length).fill(null), selected: null, solved: false, audioFailed: false, feedback: 'instructions'});
   renderSpelling();
+}
+
+function spellingUnits(word) {
+  if (preferences.combinationMode !== 'merged' || !game.practice || game.practice === 'cvc') return [...word];
+  const patterns = Object.keys(groupedPractices[game.practice].bank).sort((a, b) => b.length - a.length);
+  const units = [];
+  for (let index = 0; index < word.length;) {
+    const match = patterns.find(pattern => word.startsWith(pattern, index));
+    units.push(match || word[index]);
+    index += (match || word[index]).length;
+  }
+  return units;
 }
 
 function renderSpelling() {
@@ -253,12 +269,12 @@ function renderSpelling() {
   app.innerHTML = frame(spellingTitle(), practiceLimit(),
     '<button class="sound" data-action="play">' + icons.speaker + t(audioFailed ? 'retryAudio' : 'listen') + '</button>' +
     '<div class="slots' + layout + '" aria-label="' + t('slots') + '">' + slots.map((tile, i) =>
-      '<button class="slot ' + (tile ? 'occupied' : '') + (tile && tile.id === selected ? ' selected' : '') + '" data-slot="' + i +
+      '<button class="slot ' + (tile ? 'occupied' : '') + (tile && tile.letter.length > 1 ? ' combination' : '') + (tile && tile.id === selected ? ' selected' : '') + '" data-slot="' + i +
       '" aria-label="' + t(tile ? 'filledSlot' : 'emptySlot', { number: i + 1, letter: tile?.letter }) + '"' + (solved ? ' disabled' : '') + '>' +
       (tile?.letter || '<span aria-hidden="true">' + (i + 1) + '</span>') + '</button>').join('') + '</div>' +
     '<div class="tray' + layout + '" data-tray aria-label="' + t('tiles') + '">' + letters.map(tile =>
       slots.includes(tile) ? '<span class="tile-placeholder" aria-hidden="true"></span>' :
-      '<button class="tile ' + (tile.id === selected ? 'selected' : '') + '" aria-pressed="' + (tile.id === selected) +
+      '<button class="tile ' + (tile.letter.length > 1 ? ' combination' : '') + (tile.id === selected ? ' selected' : '') + '" aria-pressed="' + (tile.id === selected) +
       '" data-tile="' + tile.id + '">' + tile.letter + '</button>').join('') + '</div>' +
     '<div class="feedback" id="feedback" role="status">' + t(feedback) + '</div>' +
     '<button class="primary" data-action="submit"' + (filled ? '' : ' disabled') + '>' + t('submit') + '</button>' +
@@ -483,7 +499,8 @@ settingsButton.addEventListener('click', () => {
 settingsPanel.addEventListener('change', event => {
   const { name, value } = event.target;
   if (!(name === 'language' && Object.hasOwn(languages, value)) &&
-      !(name === 'voice' && Object.hasOwn(voices, value))) return;
+      !(name === 'voice' && Object.hasOwn(voices, value)) &&
+      !(name === 'combinationMode' && ['split', 'merged'].includes(value))) return;
   stopAudio();
   preferences[name] = value;
   try {
