@@ -8,7 +8,7 @@ import { consonantCombinations } from './consonant-combinations.js';
 import { blends } from './blends.js';
 import { silentE, silentEExamples } from './silent-e.js';
 import { advancedConsonants } from './advanced-consonants.js';
-import { moreVowels, moreVowelTargets } from './vowels-more.js';
+import { moreVowels, moreVowelTargets, moreVowelSpellings } from './vowels-more.js';
 import { quietLetters, quietLetterHints } from './quiet-letters.js';
 import { syllables, syllableDetails } from './syllables.js';
 import { wordParts, wordPartDetails } from './word-parts.js';
@@ -294,30 +294,31 @@ function start(mode, practice = 'cvc', teamGroup = 'mixed') {
 
 function spellingRound() {
   stopAudio();
-  const word = game.deck[game.index];
-  const units = spellingUnits(word);
+  const wordKey = game.deck[game.index];
+  const word = moreVowelSpellings[wordKey] || wordKey;
+  const units = spellingUnits(word, wordKey);
   const tiles = units.map((letter, id) => ({letter, id}));
   let letters = shuffled(tiles);
   while (new Set(units).size > 1 && letters.map(tile => tile.letter).join('') === word) {
     letters = shuffled(tiles);
   }
-  Object.assign(game, {word, letters, slots: Array(units.length).fill(null), selected: null, solved: false, audioFailed: false, feedback: 'instructions', reading: game.practice === 'syllables' || game.practice === 'word-parts'});
+  Object.assign(game, {word, wordKey, letters, slots: Array(units.length).fill(null), selected: null, solved: false, audioFailed: false, feedback: 'instructions', reading: game.practice === 'syllables' || game.practice === 'word-parts'});
   renderSpelling();
 }
 
-function spellingUnits(word) {
+function spellingUnits(word, wordKey) {
   if (preferences.combinationMode !== 'merged' || !game.practice || game.practice === 'cvc') return [...word];
   const track = groupedPractices[game.practice];
   if (track.splitOnly) return [...word];
   const group = track.targets && (game.teamGroup === 'mixed'
-    ? Object.keys(track.bank).find(key => track.bank[key].includes(word)) : game.teamGroup);
+    ? Object.keys(track.bank).find(key => track.bank[key].includes(wordKey)) : game.teamGroup);
   const patterns = (group ? [track.targets[group] || group] : track.patterns || Object.keys(track.bank))
     .map(pattern => pattern.split('-')[0])
     .sort((a, b) => b.length - a.length);
   const units = [];
   for (let index = 0; index < word.length;) {
-    const match = patterns.find(pattern => word.startsWith(pattern, index));
-    units.push(match || word[index]);
+    const match = patterns.find(pattern => word.toLowerCase().startsWith(pattern, index));
+    units.push(match ? word.slice(index, index + match.length) : word[index]);
     index += (match || word[index]).length;
   }
   return units;
@@ -377,8 +378,8 @@ function silentEPair() {
   return [end - 2, end];
 }
 
-function wordFigure(word) {
-  const card = getWordCard(word, preferences.language);
+function wordFigure(word, wordKey = word) {
+  const card = getWordCard(wordKey, preferences.language);
   const illustration = card ? '<div class="word-art" aria-hidden="true" style="background-image:url(' + card.image +
     ');background-position:' + card.x + '% ' + card.y + '%' +
     (card.backgroundSize ? ';background-size:' + card.backgroundSize : '') +
@@ -391,7 +392,7 @@ function wordFigure(word) {
 
 function renderPictureWord() {
   app.innerHTML = frame(spellingTitle(), practiceLimit(),
-    wordFigure(game.word) +
+    wordFigure(game.word, game.wordKey) +
     '<div class="feedback" id="feedback" role="status">' + t(game.feedback) + '</div>' +
     '<div class="stars" role="img" aria-label="' + t('stars') + '">★ ★ ★</div>' +
     '<div class="picture-actions"><button class="picture-listen" data-action="play">' + icons.speaker +
@@ -490,7 +491,7 @@ function playSpelling() {
     game.feedback = game.solved ? 'correct' : 'instructions';
     renderSpelling();
   }
-  play(game.word, () => {
+  play(game.wordKey, () => {
     game.audioFailed = true;
     game.feedback = 'audioFailed';
     renderSpelling();
