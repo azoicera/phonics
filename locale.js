@@ -12,6 +12,10 @@ export const voices = {
 };
 
 const copy = {
+  blendMode: ['Consonant blends', '辅音连缀', '子音連綴'],
+  blendDescription: ['Listen for each consonant in blends like bl and st.', '听清 bl、st 等连缀里的每个辅音。', '聽清 bl、st 等連綴裡的每個子音。'],
+  chooseBlends: ['Choose a consonant blend', '选择辅音连缀', '選擇子音連綴'],
+  mixedBlends: ['Mixed consonant blends', '辅音连缀混合练习', '子音連綴混合練習'],
   brand: ['Phonics Island', '拼读小岛', '拼讀小島'],
   heading: ['Ready to practise?', '开始拼读练习', '開始拼讀練習'],
   intro: ['Listen, then put the letters in order.', '听一听，再把字母拼成单词。', '聽一聽，再把字母拼成單字。'],

@@ -5,6 +5,7 @@ import { getWordCard } from './picture-words.js';
 import { vowelTeams, vowelSoundGroups } from './vowel-teams.js';
 import { rControlled } from './r-controlled.js';
 import { consonantCombinations } from './consonant-combinations.js';
+import { blends } from './blends.js';
 
 const app = document.querySelector('#app');
 const settingsPanel = document.querySelector('#settings');
@@ -17,6 +18,7 @@ const iceLimit = 3;
 const iceEnabled = false;
 const opener = ['bed', 'cat', 'pet'];
 const groupedPractices = {
+  blends: { bank: blends, title: 'blendMode', choose: 'chooseBlends', mixed: 'mixedBlends', offset: 'mixed-blend-group', splitOnly: true },
   teams: { bank: vowelTeams, sounds: vowelSoundGroups, title: 'vowelMode', choose: 'chooseVowels', mixed: 'mixedVowels', offset: 'mixed-team-group' },
   'r-controlled': { bank: rControlled, title: 'rMode', choose: 'chooseR', mixed: 'mixedR', offset: 'mixed-r-group' },
   consonants: { bank: consonantCombinations, title: 'consonantMode', choose: 'chooseConsonants', mixed: 'mixedConsonants', offset: 'mixed-consonant-group' },
@@ -156,6 +158,7 @@ function home() {
     '<button class="mode blue" data-action="teams"><div class="art alphabet team-art" aria-hidden="true"><b>ai</b><b>oa</b><b>ee</b></div><div class="card-copy"><h2>' + t('vowelMode') + '</h2><p>' + t('vowelDescription') + '</p><span class="card-arrow" aria-hidden="true">→</span></div></button>' +
     '<button class="mode blue" data-action="r-controlled"><div class="art alphabet team-art r-art" aria-hidden="true"><b>ar</b><b>or</b><b>er</b></div><div class="card-copy"><h2>' + t('rMode') + '</h2><p>' + t('rDescription') + '</p><span class="card-arrow" aria-hidden="true">→</span></div></button>' +
     '<button class="mode blue" data-action="consonants"><div class="art alphabet team-art" aria-hidden="true"><b>ch</b><b>sh</b><b>th</b></div><div class="card-copy"><h2>' + t('consonantMode') + '</h2><p>' + t('consonantDescription') + '</p><span class="card-arrow" aria-hidden="true">→</span></div></button>' +
+    '<button class="mode blue" data-action="blends"><div class="art alphabet team-art" aria-hidden="true"><b>bl</b><b>tr</b><b>st</b></div><div class="card-copy"><h2>' + t('blendMode') + '</h2><p>' + t('blendDescription') + '</p><span class="card-arrow" aria-hidden="true">→</span></div></button>' +
     (iceEnabled ? '<button class="mode blue" data-action="ice"><div class="art crystal" aria-hidden="true"><i></i><i></i><i></i><b>✦</b></div><div class="card-copy"><h2>读单词消冰块</h2><p>读出冰块上的词，融化冰块。</p><span class="card-arrow" aria-hidden="true">→</span></div></button>' : '') + '</div>';
 }
 
@@ -251,7 +254,9 @@ function spellingRound() {
 
 function spellingUnits(word) {
   if (preferences.combinationMode !== 'merged' || !game.practice || game.practice === 'cvc') return [...word];
-  const patterns = Object.keys(groupedPractices[game.practice].bank)
+  const track = groupedPractices[game.practice];
+  if (track.splitOnly) return [...word];
+  const patterns = Object.keys(track.bank)
     .map(pattern => pattern.split('-')[0])
     .sort((a, b) => b.length - a.length);
   const units = [];
@@ -290,6 +295,7 @@ function renderPictureWord() {
   const card = getWordCard(game.word, preferences.language);
   const illustration = card ? '<div class="word-art" aria-hidden="true" style="background-image:url(' + card.image +
     ');background-position:' + card.x + '% ' + card.y + '%' +
+    (card.backgroundSize ? ';background-size:' + card.backgroundSize : '') +
     (card.singleRow ? ';background-size:500% 100%;aspect-ratio:3/5;width:min(40vw, 156px)' : '') + '"></div>' : '';
   const definition = card ? '<p>' + card.definition + '</p>' : '';
 
@@ -550,6 +556,7 @@ app.addEventListener('click', event => {
     case 'teams':
     case 'r-controlled':
     case 'consonants':
+    case 'blends':
       renderGroupChoices(button.dataset.action);
       break;
     case 'team-group': {

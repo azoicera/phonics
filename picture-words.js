@@ -5,6 +5,7 @@ import { extraVowelCards } from './vowel-teams-extra.js';
 import { rControlledCards } from './r-controlled.js';
 import { expandedCards } from './expanded-words.js';
 import { consonantCombinations, consonantCombinationCards } from './consonant-combinations.js';
+import { blendCards } from './blends.js';
 
 // Row order matches the 5 × 3 illustration sheet.
 // Definitions are ordered English, Simplified Chinese, Traditional Chinese.
@@ -31,7 +32,7 @@ const languageOrder = Object.keys(languages);
 const consonantOrder = Object.values(consonantCombinations).flat();
 
 export function getWordCard(word, language) {
-  const entry = expandedCards[word] || rControlledCards[word] || extraVowelCards[word] || vowelTeamCards[word] || additionalPictureWords[word];
+  const entry = blendCards[word] || expandedCards[word] || rControlledCards[word] || extraVowelCards[word] || vowelTeamCards[word] || additionalPictureWords[word];
   const consonantCard = consonantCombinationCards[word];
   const index = consonantOrder.indexOf(word);
   const sheet = Math.floor(index / 15) + 1;
@@ -39,12 +40,15 @@ export function getWordCard(word, language) {
   const cell = entry ? entry.cell : usesConsonantSheet ? index % 15 : sampleOrder.indexOf(word);
   const meanings = entry ? entry.meaning : consonantCard || pictureWords[word];
   if (!meanings) return null;
+  const columns = entry?.columns || 5;
+  const rows = entry?.rows || 3;
   return {
     image: usesConsonantSheet ? './pictures/consonants-' + sheet + '.jpg' :
       entry?.image || './pictures/cvc-sheet' + (entry ? '-' + entry.sheet : '') + '.jpg',
     singleRow: usesConsonantSheet && sheet === 6,
-    x: (cell % 5) * 25,
-    y: Math.floor(cell / 5) * 50,
+    x: (cell % columns) * 100 / (columns - 1),
+    y: Math.floor(cell / columns) * 100 / (rows - 1),
+    backgroundSize: entry?.columns ? columns * 100 + '% ' + rows * 100 + '%' : '',
     definition: meanings[languageOrder.indexOf(language)],
   };
 }
