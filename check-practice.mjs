@@ -4,12 +4,12 @@ import { blends } from './blends.js';
 import { getWordCard } from './picture-words.js';
 import { languages, voices } from './locale.js';
 import { words as cvc } from './words.js';
-import { vowelTeams } from './vowel-teams.js';
+import { vowelTeams, vowelSoundGroups } from './vowel-teams.js';
 import { rControlled } from './r-controlled.js';
 import { consonantCombinations } from './consonant-combinations.js';
 import { silentE } from './silent-e.js';
 import { advancedConsonants } from './advanced-consonants.js';
-import { moreVowels } from './vowels-more.js';
+import { moreVowels, moreVowelSpellings } from './vowels-more.js';
 import { quietLetters } from './quiet-letters.js';
 import { syllables, syllableDetails } from './syllables.js';
 import { wordParts, wordPartDetails } from './word-parts.js';
@@ -22,6 +22,31 @@ const banks = {
   'quiet-letters': quietLetters, syllables, 'word-parts': wordParts, review: reviewWords,
 };
 
+const shortGroups = {
+  blends: { 'end-lp': 6 },
+  'silent-e': { e_e: 5 },
+  'vowels-more': { 'ea-ay': 3, 'ou-oo': 6, 'ear-bear': 5, 'ear-learn': 5, oar: 5 },
+  'quiet-letters': { mb: 7, 'gh-f': 5 },
+};
+
+for (const [practice, bank] of Object.entries(banks)) {
+  for (const [group, entries] of Object.entries(bank)) {
+    const count = new Set(entries).size;
+    assert.equal(count, entries.length, practice + '/' + group);
+    const exception = shortGroups[practice]?.[group];
+    if (exception) assert.equal(count, exception, practice + '/' + group);
+    else assert.ok(count >= 8, practice + '/' + group);
+  }
+}
+for (const [group, words] of Object.entries(vowelSoundGroups)) {
+  assert.equal(new Set(words).size, 8, group);
+  assert.ok(words.every(word => vowelTeams[group.split('-')[0]].includes(word)), group);
+}
+assert.ok(moreVowels['ear-near'].includes('tear'));
+assert.ok(moreVowels['ear-bear'].includes('tear-rip'));
+assert.equal(moreVowelSpellings['tear-rip'], 'tear');
+assert.notEqual(getWordCard('tear', 'en').definition, getWordCard('tear-rip', 'en').definition);
+
 function checkAudio(name) {
   for (const { folder } of Object.values(voices)) {
     assert.ok(statSync(new URL('./audio/' + folder + name + '.mp3', import.meta.url)).size, name);
@@ -32,7 +57,9 @@ for (const { id, sentences, options, answer, review, dictation } of passages) {
   assert.ok(options.includes(answer));
   assert.ok(reviewWords[review]);
   assert.ok(sentences[dictation]);
-  sentenceWords(sentences.join(' ')).concat(options).forEach(word => allWords.add(word));
+  const readingWords = new Set(sentenceWords(sentences.join(' ')).concat(options));
+  assert.ok(readingWords.size >= 8, id);
+  readingWords.forEach(word => allWords.add(word));
   checkAudio('reading-' + id + '-story');
   checkAudio('reading-' + id + '-sentence');
 }
@@ -134,5 +161,6 @@ node('#dictation').value = 'the';
 app.submit({ target: { matches: () => true }, preventDefault() {} });
 click({ action: 'reading-review' });
 assert.match(app.innerHTML, /Phonics review/);
-console.log(allWords.size + ' distinct words, ' + Object.keys(banks).length + ' practice banks, and ' +
+const distinctSpellings = new Set([...allWords].map(word => moreVowelSpellings[word] || word));
+console.log(distinctSpellings.size + ' distinct spellings, ' + Object.keys(banks).length + ' practice banks, and ' +
   passages.length + ' reading and dictation flows verified.');
