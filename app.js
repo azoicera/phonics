@@ -8,6 +8,7 @@ import { consonantCombinations } from './consonant-combinations.js';
 import { blends } from './blends.js';
 import { silentE, silentEExamples } from './silent-e.js';
 import { advancedConsonants } from './advanced-consonants.js';
+import { moreVowels, moreVowelTargets } from './vowels-more.js';
 
 const app = document.querySelector('#app');
 const settingsPanel = document.querySelector('#settings');
@@ -20,6 +21,7 @@ const iceLimit = 3;
 const iceEnabled = false;
 const opener = ['bed', 'cat', 'pet'];
 const groupedPractices = {
+  'vowels-more': { bank: moreVowels, title: 'moreVowels', choose: 'chooseMoreVowels', mixed: 'mixedMoreVowels', offset: 'mixed-more-vowels', targets: moreVowelTargets },
   'advanced-consonants': { bank: advancedConsonants, title: 'advancedConsonants', choose: 'chooseAdvancedConsonants', mixed: 'mixedAdvancedConsonants', offset: 'mixed-advanced-consonants', patterns: ['tch', 'dge', 'ff', 'll', 'ss', 'zz'] },
   'silent-e': { bank: silentE, title: 'silentEMode', choose: 'chooseSilentE', mixed: 'mixedSilentE', offset: 'mixed-silent-e-group', splitOnly: true, readFirst: true, mixedGroups: Object.keys(silentE).filter(key => key !== 'exceptions' && key !== 'e_e') },
   blends: { bank: blends, title: 'blendMode', choose: 'chooseBlends', mixed: 'mixedBlends', offset: 'mixed-blend-group', splitOnly: true },
@@ -29,6 +31,7 @@ const groupedPractices = {
 };
 const extensionModes = [
   ['advanced-consonants', ['qu', 'tch', 'dge'], 'advancedConsonantDescription'],
+  ['vowels-more', ['au', 'ey', 'ear'], 'moreVowelsDescription'],
 ];
 let game;
 let choosingPractice;
@@ -278,10 +281,10 @@ function spellingRound() {
   const word = game.deck[game.index];
   const units = spellingUnits(word);
   const tiles = units.map((letter, id) => ({letter, id}));
-  let letters;
-  do {
+  let letters = shuffled(tiles);
+  while (new Set(units).size > 1 && letters.map(tile => tile.letter).join('') === word) {
     letters = shuffled(tiles);
-  } while (letters.map(tile => tile.letter).join('') === word);
+  }
   Object.assign(game, {word, letters, slots: Array(units.length).fill(null), selected: null, solved: false, audioFailed: false, feedback: 'instructions', reading: false});
   renderSpelling();
 }
@@ -290,7 +293,9 @@ function spellingUnits(word) {
   if (preferences.combinationMode !== 'merged' || !game.practice || game.practice === 'cvc') return [...word];
   const track = groupedPractices[game.practice];
   if (track.splitOnly) return [...word];
-  const patterns = (track.patterns || Object.keys(track.bank))
+  const group = track.targets && (game.teamGroup === 'mixed'
+    ? Object.keys(track.bank).find(key => track.bank[key].includes(word)) : game.teamGroup);
+  const patterns = (group ? [track.targets[group] || group] : track.patterns || Object.keys(track.bank))
     .map(pattern => pattern.split('-')[0])
     .sort((a, b) => b.length - a.length);
   const units = [];
