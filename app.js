@@ -11,6 +11,7 @@ import { advancedConsonants } from './advanced-consonants.js';
 import { moreVowels, moreVowelTargets } from './vowels-more.js';
 import { quietLetters, quietLetterHints } from './quiet-letters.js';
 import { syllables, syllableDetails } from './syllables.js';
+import { wordParts, wordPartDetails } from './word-parts.js';
 
 const app = document.querySelector('#app');
 const settingsPanel = document.querySelector('#settings');
@@ -23,6 +24,7 @@ const iceLimit = 3;
 const iceEnabled = false;
 const opener = ['bed', 'cat', 'pet'];
 const groupedPractices = {
+  'word-parts': { bank: wordParts, title: 'wordPartMode', choose: 'chooseWordParts', mixed: 'mixedWordParts', offset: 'mixed-word-parts', splitOnly: true, readFirst: true, forms: wordPartDetails },
   syllables: { bank: syllables, title: 'syllableMode', choose: 'chooseSyllables', mixed: 'mixedSyllables', offset: 'mixed-syllables', splitOnly: true, readFirst: true, parts: syllableDetails },
   'quiet-letters': { bank: quietLetters, title: 'quietLetters', choose: 'chooseQuietLetters', mixed: 'mixedQuietLetters', offset: 'mixed-quiet-letters', splitOnly: true, readFirst: true, hints: quietLetterHints },
   'vowels-more': { bank: moreVowels, title: 'moreVowels', choose: 'chooseMoreVowels', mixed: 'mixedMoreVowels', offset: 'mixed-more-vowels', targets: moreVowelTargets },
@@ -38,6 +40,7 @@ const extensionModes = [
   ['vowels-more', ['au', 'ey', 'ear'], 'moreVowelsDescription'],
   ['quiet-letters', ['kn', 'wr', 'mb'], 'quietLettersDescription'],
   ['syllables', ['sun', 'set'], 'syllableDescription'],
+  ['word-parts', ['play', 'ed'], 'wordPartDescription'],
 ];
 let game;
 let choosingPractice;
@@ -291,7 +294,7 @@ function spellingRound() {
   while (new Set(units).size > 1 && letters.map(tile => tile.letter).join('') === word) {
     letters = shuffled(tiles);
   }
-  Object.assign(game, {word, letters, slots: Array(units.length).fill(null), selected: null, solved: false, audioFailed: false, feedback: 'instructions', reading: game.practice === 'syllables'});
+  Object.assign(game, {word, letters, slots: Array(units.length).fill(null), selected: null, solved: false, audioFailed: false, feedback: 'instructions', reading: game.practice === 'syllables' || game.practice === 'word-parts'});
   renderSpelling();
 }
 
@@ -334,6 +337,7 @@ function renderSpelling() {
       (track.hints ? '<p>' + t('quietLettersHint') + '</p>' : '') +
       (details ? '<p>' + t('syllableStress', { number: details.stress }) + '</p>' : '') +
       (details?.weak ? '<p>' + t('syllableWeak', { parts: details.weak }) + '</p>' : '') +
+      (track.forms ? '<p lang="en" class="word-form">' + track.forms[game.word] + '</p>' : '') +
       (comparison ? '<p lang="en">' + comparison + '</p>' : '') +
       (sentence ? '<p lang="en">' + sentence + '</p>' : '') +
       '<button class="sound" data-action="play">' + icons.speaker + t(audioFailed ? 'retryAudio' : 'listen') + '</button>' +
