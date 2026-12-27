@@ -64,6 +64,10 @@ svg { width: 23px; height: 23px; flex: none; }
 .slot, .tile { touch-action: none; user-select: none; display: grid; place-items: center; font-family: ui-rounded, "Avenir Next", system-ui, sans-serif; font-size: clamp(31px, 6vw, 54px); font-weight: 780; line-height: 1; }
 .slot { border: 2px dashed #58966f; background: #ddf0e1; }
 .slot span { font: 650 16px system-ui; color: #486d52; }
+.blank-spelling label { display: block; margin: 12px auto 6px; }
+.blank-spelling .slot { container-type: inline-size; min-width: 0; }
+.blank-spelling .slot .typed-letter { font: inherit; font-size: 1.2em; font-size: min(1.2em, 85cqw); color: inherit; }
+.blank-spelling input { width: min(100%, 24rem); padding: 10px; border: 2px solid #58966f; border-radius: 12px; font: inherit; font-size: clamp(24px, 5vw, 36px); font-weight: 750; text-align: center; }
 .tile, .slot.occupied { background: #fff8e2; border: 2px solid #e3bf80; box-shadow: 0 4px 0 #dbb781; }
 .tile.selected, .slot.selected { outline: 3px solid #af5037; outline-offset: 2px; }
 .slot.combination, .tile.combination { color: #c53d48; }

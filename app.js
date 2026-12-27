@@ -51,12 +51,13 @@ let playback = 0;
 let speech;
 let suppressClick = false;
 let cancelDrag;
-let preferences = { language: 'en', voice: 'us-female', combinationMode: 'split' };
+let preferences = { language: 'en', voice: 'us-female', combinationMode: 'split', spellingAid: 'tiles' };
 try {
   const saved = JSON.parse(localStorage.getItem('cvc-preferences'));
   if (Object.hasOwn(languages, saved?.language)) preferences.language = saved.language;
   if (Object.hasOwn(voices, saved?.voice)) preferences.voice = saved.voice;
   if (saved?.combinationMode === 'merged') preferences.combinationMode = saved.combinationMode;
+  if (saved?.spellingAid === 'blank') preferences.spellingAid = 'blank';
 } catch {
   // Defaults are usable even when storage is unavailable.
 }
@@ -85,6 +86,8 @@ function renderSettings() {
     options(voiceLabels, preferences.voice) + '</select>' +
     '<label for="combinationMode">' + t('combinationMode') + '</label><select id="combinationMode" name="combinationMode">' +
     options({ split: t('combinationSplit'), merged: t('combinationMerged') }, preferences.combinationMode) + '</select>' +
+    '<label for="spellingAid">' + t('spellingAid') + '</label><select id="spellingAid" name="spellingAid">' +
+    options({ tiles: t('spellingTiles'), blank: t('spellingBlank') }, preferences.spellingAid) + '</select>' +
     '<button class="plain" data-settings="preview">' + t('preview') + '</button>' +
     '<p id="preview-status" class="feedback" role="status"></p>' +
     '<button class="primary" data-settings="done">' + t('settingsDone') + '</button></div>';
@@ -302,7 +305,8 @@ function spellingRound() {
   while (new Set(units).size > 1 && letters.map(tile => tile.letter).join('') === word) {
     letters = shuffled(tiles);
   }
-  Object.assign(game, {word, wordKey, letters, slots: Array(units.length).fill(null), selected: null, solved: false, audioFailed: false, feedback: 'instructions', reading: game.practice === 'syllables' || game.practice === 'word-parts'});
+  Object.assign(game, {word, wordKey, letters, slots: Array(units.length).fill(null), typedSpelling: '', selected: null, solved: false, audioFailed: false, feedback: 'instructions', reading: game.practice === 'syllables' || game.practice === 'word-parts'});
+  game.answerHelp = '';
   renderSpelling();
 }
 
@@ -353,6 +357,24 @@ function renderSpelling() {
       '<button class="primary" data-action="toggle-reading">' + t('spellWord') + '</button>');
     return;
   }
+  if (preferences.spellingAid === 'blank') {
+    const length = game.word.length;
+    const layout = length > 6 ? ' wide-word long-word' : length > 3 ? ' wide-word' : '';
+    app.innerHTML = frame(spellingTitle(), practiceLimit(),
+      '<button class="sound" data-action="play">' + icons.speaker + t(audioFailed ? 'retryAudio' : 'listen') + '</button>' +
+      '<form class="blank-spelling" data-blank-spelling><div class="slots' + layout + '" aria-hidden="true">' +
+      Array.from({ length }, (_, i) => '<span class="slot"><span data-typed-slot' +
+        (game.typedSpelling[i] ? ' class="typed-letter"' : '') + '>' + (game.typedSpelling[i] || i + 1) + '</span></span>').join('') +
+      '</div><label for="typed-spelling">' + t('typeSpelling') + '</label>' +
+      '<input id="typed-spelling" lang="en" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="' +
+      length + '" value="' + game.typedSpelling + '">' +
+      '<div class="feedback" id="feedback" role="status">' + (feedback === 'instructions' ? '' : t(feedback)) + '</div>' +
+      '<button class="primary" type="submit"' + (game.typedSpelling.length === length ? '' : ' disabled') + '>' + t('submit') + '</button></form>' +
+      spellingAnswerHelp() +
+      (audioFailed ? '<button class="plain" data-action="skip">' + t('skip') + '</button>' : '') +
+      (readingEnabled ? '<button class="plain" data-action="toggle-reading">' + t('readWord') + '</button>' : ''));
+    return;
+  }
   const filled = slots.every(Boolean);
   const pair = silentEPair();
   const layout = letters.length > 6 ? ' wide-word long-word' : letters.length > 3 ? ' wide-word' : '';
@@ -368,8 +390,16 @@ function renderSpelling() {
       '" data-tile="' + tile.id + '">' + tile.letter + '</button>').join('') + '</div>' +
     '<div class="feedback" id="feedback" role="status">' + t(feedback) + '</div>' +
     '<button class="primary" data-action="submit"' + (filled ? '' : ' disabled') + '>' + t('submit') + '</button>' +
+    spellingAnswerHelp() +
     (audioFailed ? '<button class="plain" data-action="skip">' + t('skip') + '</button>' : '') +
     (readingEnabled ? '<button class="plain" data-action="toggle-reading">' + t('readWord') + '</button>' : ''));
+}
+
+function spellingAnswerHelp() {
+  return '<button type="button" class="plain" data-action="show-spelling-answer"' +
+    (game.answerHelp === 'available' ? '' : ' hidden') + '>' + t('showSpellingAnswer') + '</button>' +
+    '<div id="spelling-answer" role="status">' +
+    (game.answerHelp === 'shown' ? t('spellingAnswer', { word: game.word }) : '') + '</div>';
 }
 
 function silentEPair() {
@@ -499,11 +529,16 @@ function playSpelling() {
 }
 
 function submit() {
-  if (game.solved || !game.slots.every(Boolean)) return;
-  const answer = game.slots.map(tile => tile.letter).join('');
-  if (answer !== game.word) {
-    game.feedback = 'retrySpelling';
+  const blank = preferences.spellingAid === 'blank';
+  if (game.solved || game.reading || (blank ? game.typedSpelling.length !== game.word.length : !game.slots.every(Boolean))) return;
+  const answer = blank ? game.typedSpelling.toLowerCase() : game.slots.map(tile => tile.letter).join('');
+  if (answer !== (blank ? game.word.toLowerCase() : game.word)) {
+    game.feedback = blank ? 'retryTypedSpelling' : 'retrySpelling';
     document.querySelector('#feedback').textContent = t(game.feedback);
+    if (!game.answerHelp) {
+      game.answerHelp = 'available';
+      app.querySelector('[data-action="show-spelling-answer"]').hidden = false;
+    }
     return;
   }
   ++game.points;
@@ -678,7 +713,8 @@ settingsPanel.addEventListener('change', event => {
   const { name, value } = event.target;
   if (!(name === 'language' && Object.hasOwn(languages, value)) &&
       !(name === 'voice' && Object.hasOwn(voices, value)) &&
-      !(name === 'combinationMode' && ['split', 'merged'].includes(value))) return;
+      !(name === 'combinationMode' && ['split', 'merged'].includes(value)) &&
+      !(name === 'spellingAid' && ['tiles', 'blank'].includes(value))) return;
   stopAudio();
   preferences[name] = value;
   try {
@@ -744,6 +780,13 @@ app.addEventListener('click', event => {
       renderSpelling();
       break;
     case 'submit': submit(); break;
+    case 'show-spelling-answer':
+      if (game?.mode === 'spelling' && !game.solved && game.answerHelp === 'available') {
+        game.answerHelp = 'shown';
+        app.querySelector('#spelling-answer').textContent = t('spellingAnswer', { word: game.word });
+        button.hidden = true;
+      }
+      break;
     case 'next': advance(); break;
     case 'skip': advance(true); break;
     case 'again': start(game.mode, game.practice, game.teamGroup); break;
@@ -753,7 +796,24 @@ app.addEventListener('click', event => {
   }
 });
 
+app.addEventListener('input', event => {
+  if (!event.target.matches('#typed-spelling')) return;
+  const answer = event.target.value.replace(/[^a-z]/gi, '').slice(0, game.word.length);
+  if (answer !== event.target.value) event.target.value = answer;
+  game.typedSpelling = answer;
+  app.querySelectorAll('[data-typed-slot]').forEach((slot, i) => {
+    slot.textContent = answer[i] || i + 1;
+    slot.classList.toggle('typed-letter', Boolean(answer[i]));
+  });
+  app.querySelector('[data-blank-spelling] button[type="submit"]').disabled = answer.length !== game.word.length;
+});
+
 app.addEventListener('submit', event => {
+  if (game?.mode === 'spelling' && event.target.matches('[data-blank-spelling]')) {
+    event.preventDefault();
+    submit();
+    return;
+  }
   if (game?.mode !== 'reading-lab' || !event.target.matches('[data-dictation]')) return;
   event.preventDefault();
   game.typed = app.querySelector('#dictation').value;
