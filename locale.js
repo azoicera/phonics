@@ -12,6 +12,19 @@ export const voices = {
 };
 
 const copy = {
+  downloadOffline: ['Download offline practice', '下载离线练习', '下載離線練習'],
+  offlinePreparing: ['Preparing the offline download…', '正在准备离线下载…', '正在準備離線下載…'],
+  offlineDownloading: ['Downloading · {done} / {total} files', '正在下载 · {done} / {total} 个文件', '正在下載 · {done} / {total} 個檔案'],
+  offlineReady: ['Ready offline · {voice}', '可离线使用 · {voice}', '可離線使用 · {voice}'],
+  offlineOtherVoice: ['Offline voice: {voice}. Select it or download the current voice.', '已下载：{voice}。可切回该声音，或下载当前声音。', '已下載：{voice}。可切回該語音，或下載目前語音。'],
+  offlineFailed: ['Download incomplete. Check your connection and available space, then retry.', '下载未完成。请检查网络和存储空间后重试。', '下載未完成。請檢查網路和儲存空間後重試。'],
+  offlineUnavailable: ['Offline downloads require a supported browser on HTTPS or localhost.', '离线下载需要支持的浏览器，以及 HTTPS 或本地地址。', '離線下載需要支援的瀏覽器，以及 HTTPS 或本機位址。'],
+  practiceMap: ['Practice map', '练习地图', '練習地圖'],
+  practiceAll: ['Practice all', '练习全部', '練習全部'],
+  practiceAllDone: ['All practiced', '已练完', '已練完'],
+  practiceProgress: ['{done} / {total} words practiced · {percent}%', '已练 {done} / 共 {total} 词 · {percent}%', '已練 {done} / 共 {total} 字 · {percent}%'],
+  practiceContinue: ['Continue with {stage}', '继续练习：{stage}', '繼續練習：{stage}'],
+  practiceProgressNote: ['Progress is saved in this browser. Correct spelling and dictation count the words answered; a correct reading answer counts the passage and its choices. Each spelling counts once overall.', '进度保存在当前浏览器。拼写或听写正确计入对应单词；阅读理解答对计入该篇短文及选项中的词。全库按拼写去重。', '進度保存在目前的瀏覽器。拼寫或聽寫正確計入對應單字；閱讀理解答對計入該篇短文及選項中的字。全庫按拼寫去重。'],
   advancedConsonants: ['Advanced consonants', '进阶辅音拼写', '進階子音拼寫'],
   chooseAdvancedConsonants: ['Choose a consonant spelling', '选择辅音拼写', '選擇子音拼寫'],
   mixedAdvancedConsonants: ['Mixed consonant spellings', '进阶辅音混合练习', '進階子音混合練習'],

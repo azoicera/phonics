@@ -12,7 +12,8 @@ import { moreVowels, moreVowelTargets, moreVowelSpellings } from './vowels-more.
 import { quietLetters, quietLetterHints } from './quiet-letters.js';
 import { syllables, syllableDetails } from './syllables.js';
 import { wordParts, wordPartDetails } from './word-parts.js';
-import { reviewWords, passages, checkDictation } from './reading.js';
+import { reviewWords, passages, sentenceWords, checkDictation } from './reading.js';
+import { downloadOffline, offlinePackage } from './offline.js';
 
 const app = document.querySelector('#app');
 const settingsPanel = document.querySelector('#settings');
@@ -45,6 +46,41 @@ const extensionModes = [
   ['word-parts', ['play', 'ed'], 'wordPartDescription'],
   ['review', ['cat', 'rain'], 'reviewDescription'],
 ];
+const passageWords = passage => [...sentenceWords(passage.sentences.join(' ')), ...passage.options];
+const distinctWords = list => new Set(list.map(word => (moreVowelSpellings[word] || word).toLowerCase()));
+const practiceStages = [
+  ['spelling', 'cvcMode', Object.values(words).flat()],
+  ...['consonants', 'blends', 'silent-e', 'teams', 'r-controlled', 'advanced-consonants',
+    'vowels-more', 'quiet-letters', 'syllables', 'word-parts', 'review'].map(id => [
+    id, groupedPractices[id].title, Object.values(groupedPractices[id].bank).flat(),
+  ]),
+  ['reading-lab', 'readingMode', passages.flatMap(passageWords)],
+].map(([id, title, list]) => ({ id, title, list, words: distinctWords(list) }));
+const libraryWords = new Set(practiceStages.flatMap(stage => [...stage.words]));
+const practicedWords = new Set();
+function loadPracticeProgress() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('cvc-practiced-words'));
+    if (Array.isArray(saved)) saved.forEach(word => {
+      if (libraryWords.has(word)) practicedWords.add(word);
+    });
+  } catch {
+    // Progress can still be tracked in memory.
+  }
+}
+loadPracticeProgress();
+
+function recordPractice(list) {
+  loadPracticeProgress();
+  const previous = practicedWords.size;
+  for (const word of distinctWords(list)) if (libraryWords.has(word)) practicedWords.add(word);
+  if (practicedWords.size === previous) return;
+  try {
+    localStorage.setItem('cvc-practiced-words', JSON.stringify([...practicedWords]));
+  } catch {
+    // Keep progress for the current page if storage is unavailable.
+  }
+}
 let game;
 let choosingPractice;
 let playback = 0;
@@ -63,6 +99,53 @@ try {
 }
 
 const t = (key, values) => translate(preferences.language, key, values);
+let offlineDownload = null;
+let offlineStatus = null;
+
+function renderOfflineStatus() {
+  if (settingsPanel.hidden) return;
+  const button = settingsPanel.querySelector('[data-settings="download-offline"]');
+  const status = settingsPanel.querySelector('#offline-status');
+  if (!button || !status) return;
+  const supported = 'serviceWorker' in navigator && 'caches' in globalThis;
+  button.disabled = !supported || Boolean(offlineDownload);
+  const state = !supported ? { key: 'offlineUnavailable' } : offlineDownload || offlineStatus;
+  status.textContent = state ? t(state.key, state.values) : '';
+}
+
+async function refreshOfflineStatus() {
+  if (!('serviceWorker' in navigator && 'caches' in globalThis) || offlineDownload) return;
+  const voice = preferences.voice;
+  try {
+    const saved = await offlinePackage();
+    if (voice !== preferences.voice || offlineDownload) return;
+    offlineStatus = saved ? { key: saved.voice === voice ? 'offlineReady' : 'offlineOtherVoice',
+      values: { voice: t(voices[saved.voice].label) } } : null;
+    renderOfflineStatus();
+  } catch {
+    // Offline storage may not be available in the current browser session.
+  }
+}
+
+async function downloadPractice() {
+  if (offlineDownload) return;
+  const voice = preferences.voice;
+  offlineDownload = { key: 'offlinePreparing' };
+  renderOfflineStatus();
+  try {
+    await downloadOffline(voice, voices[voice].folder, (done, total) => {
+      offlineDownload = { key: 'offlineDownloading', values: { done, total } };
+      renderOfflineStatus();
+    });
+    offlineStatus = { key: voice === preferences.voice ? 'offlineReady' : 'offlineOtherVoice',
+      values: { voice: t(voices[voice].label) } };
+  } catch {
+    offlineStatus = { key: 'offlineFailed' };
+  } finally {
+    offlineDownload = null;
+    renderOfflineStatus();
+  }
+}
 
 function updateHeader() {
   document.documentElement.lang = preferences.language;
@@ -74,23 +157,26 @@ function updateHeader() {
 }
 
 function renderSettings() {
-  function options(items, selected) {
-    return Object.entries(items).map(([value, label]) =>
-      '<option value="' + value + '"' + (value === selected ? ' selected' : '') + '>' + label + '</option>').join('');
+  function options(name, title, items) {
+    return '<fieldset><legend>' + t(title) + '</legend>' +
+      Object.entries(items).map(([value, label]) =>
+        '<label><input type="radio" name="' + name + '" value="' + value + '"' +
+        (value === preferences[name] ? ' checked' : '') + '><span>' + label + '</span></label>').join('') +
+      '</fieldset>';
   }
   const voiceLabels = Object.fromEntries(Object.entries(voices).map(([key, voice]) => [key, t(voice.label)]));
   settingsPanel.innerHTML = '<div class="stage settings-page"><h1>' + t('settings') + '</h1>' +
-    '<label for="language">' + t('displayLanguage') + '</label><select id="language" name="language">' +
-    options(languages, preferences.language) + '</select>' +
-    '<label for="voice">' + t('voice') + '</label><select id="voice" name="voice">' +
-    options(voiceLabels, preferences.voice) + '</select>' +
-    '<label for="combinationMode">' + t('combinationMode') + '</label><select id="combinationMode" name="combinationMode">' +
-    options({ split: t('combinationSplit'), merged: t('combinationMerged') }, preferences.combinationMode) + '</select>' +
-    '<label for="spellingAid">' + t('spellingAid') + '</label><select id="spellingAid" name="spellingAid">' +
-    options({ tiles: t('spellingTiles'), blank: t('spellingBlank') }, preferences.spellingAid) + '</select>' +
+    options('language', 'displayLanguage', languages) +
+    options('voice', 'voice', voiceLabels) +
+    options('combinationMode', 'combinationMode', { split: t('combinationSplit'), merged: t('combinationMerged') }) +
+    options('spellingAid', 'spellingAid', { tiles: t('spellingTiles'), blank: t('spellingBlank') }) +
     '<button class="plain" data-settings="preview">' + t('preview') + '</button>' +
     '<p id="preview-status" class="feedback" role="status"></p>' +
+    '<button type="button" class="plain" data-settings="download-offline">' + t('downloadOffline') + '</button>' +
+    '<p id="offline-status" class="feedback" role="status"></p>' +
     '<button class="primary" data-settings="done">' + t('settingsDone') + '</button></div>';
+  renderOfflineStatus();
+  refreshOfflineStatus();
 }
 
 function openSettings() {
@@ -100,7 +186,7 @@ function openSettings() {
   app.hidden = true;
   settingsPanel.hidden = false;
   renderSettings();
-  settingsPanel.querySelector('#language').focus();
+  settingsPanel.querySelector('[name="language"]:checked').focus();
 }
 
 function closeSettings() {
@@ -109,6 +195,7 @@ function closeSettings() {
   app.hidden = false;
   if (choosingPractice) renderGroupChoices(choosingPractice);
   else if (!game) home();
+  else if (game.mode === 'practice-map') renderPracticeMap();
   else if (game.mode === 'reading-lab') renderReading();
   else if (game.index === practiceLimit()) renderComplete();
   else if (game.mode === 'spelling') renderSpelling();
@@ -179,7 +266,8 @@ function home() {
   choosingPractice = undefined;
   settingsPanel.hidden = true;
   app.hidden = false;
-  app.innerHTML = '<section class="welcome"><h1>' + t('heading') + '</h1><p>' + t('intro') + '</p></section>' +
+  app.innerHTML = '<section class="welcome"><h1>' + t('heading') + '</h1><p>' + t('intro') + '</p>' +
+    '<button class="primary" data-action="practice-map">' + t('practiceMap') + ' →</button></section>' +
     '<div class="modes"><button class="mode peach" data-action="spelling"><div class="art alphabet" aria-hidden="true"><b>s</b><b>i</b><b>t</b></div><div class="card-copy"><h2>' + t('cvcMode') + '</h2><p>' + t('modeDescription') + '</p><span class="card-arrow" aria-hidden="true">→</span></div></button>' +
     '<button class="mode blue" data-action="teams"><div class="art alphabet team-art" aria-hidden="true"><b>ai</b><b>oa</b><b>ee</b></div><div class="card-copy"><h2>' + t('vowelMode') + '</h2><p>' + t('vowelDescription') + '</p><span class="card-arrow" aria-hidden="true">→</span></div></button>' +
     '<button class="mode blue" data-action="r-controlled"><div class="art alphabet team-art r-art" aria-hidden="true"><b>ar</b><b>or</b><b>er</b></div><div class="card-copy"><h2>' + t('rMode') + '</h2><p>' + t('rDescription') + '</p><span class="card-arrow" aria-hidden="true">→</span></div></button>' +
@@ -197,6 +285,58 @@ function home() {
     (iceEnabled ? '<button class="mode blue" data-action="ice"><div class="art crystal" aria-hidden="true"><i></i><i></i><i></i><b>✦</b></div><div class="card-copy"><h2>读单词消冰块</h2><p>读出冰块上的词，融化冰块。</p><span class="card-arrow" aria-hidden="true">→</span></div></button>' : '') + '</div>';
 }
 
+function wordProgress(list) {
+  const total = list.size;
+  const done = [...list].filter(word => practicedWords.has(word)).length;
+  return { done, total, percent: (100 * done / total).toFixed(1) };
+}
+
+function progressMeter(list) {
+  const progress = wordProgress(list);
+  return '<span>' + t('practiceProgress', progress) + '</span><progress aria-label="' +
+    t('practiceProgress', progress) + '" value="' + progress.done + '" max="' + progress.total + '"></progress>';
+}
+
+function renderPracticeMap() {
+  cancelDrag?.();
+  stopAudio();
+  stopListening();
+  loadPracticeProgress();
+  choosingPractice = undefined;
+  game = { mode: 'practice-map' };
+  const next = practiceStages.find(stage => wordProgress(stage.words).done < stage.words.size);
+  app.innerHTML = '<nav><button class="back" data-action="home">← ' + t('home') + '</button></nav>' +
+    '<section class="stage practice-map"><h1>' + t('practiceMap') + '</h1>' +
+    '<div class="map-summary">' + progressMeter(libraryWords) + '</div><p>' + t('practiceProgressNote') + '</p>' +
+    (next ? '<button class="primary" data-action="' + next.id + '">' +
+      t('practiceContinue', { stage: t(next.title) }) + '</button>' : '') +
+    '<ol>' + practiceStages.map(stage => {
+      const complete = wordProgress(stage.words).done === stage.words.size;
+      return '<li><div class="map-stage-row"><button class="team-choice map-stage" data-action="' + stage.id + '">' +
+        '<b>' + t(stage.title) + '</b>' + progressMeter(stage.words) + '</button>' +
+        '<button class="team-choice map-practice-all" data-action="practice-all" data-stage="' + stage.id + '"' +
+        (complete ? ' disabled' : '') + '>' + t(complete ? 'practiceAllDone' : 'practiceAll') + '</button></div></li>';
+    }).join('') + '</ol></section>';
+}
+
+function startPracticeAll(id) {
+  const stage = practiceStages.find(item => item.id === id);
+  if (!stage) return;
+  loadPracticeProgress();
+  const seen = new Set(practicedWords);
+  const deck = stage.list.filter(key => {
+    const word = (moreVowelSpellings[key] || key).toLowerCase();
+    if (seen.has(word)) return false;
+    seen.add(word);
+    return true;
+  });
+  if (!deck.length) return renderPracticeMap();
+  choosingPractice = undefined;
+  game = { mode: 'spelling', practice: groupedPractices[id] ? id : 'cvc',
+    teamGroup: 'mixed', allStage: stage, index: 0, points: 0, deck };
+  spellingRound();
+}
+
 function renderGroupChoices(practice) {
   cancelDrag?.();
   stopAudio();
@@ -205,7 +345,7 @@ function renderGroupChoices(practice) {
   const { bank, sounds, choose, mixed } = groupedPractices[practice];
   const groupButton = (name, list, label = name) =>
     '<button class="team-choice" data-action="team-group" data-group="' + name + '"><b lang="en">' + label +
-    '</b><span>' + t('wordCount', { count: list.length }) + '</span></button>';
+    '</b><span>' + t('practiceProgress', wordProgress(distinctWords(list))) + '</span></button>';
   const blendGroups = practice === 'blends' ?
     '<h2>' + t('blendStarts') + '</h2><div class="team-groups">' + Object.entries(bank)
       .filter(([name]) => !name.startsWith('end-') && name !== 'both')
@@ -228,6 +368,7 @@ function practiceLimit() {
 }
 
 function spellingTitle() {
+  if (game.allStage) return t(game.allStage.title);
   const track = groupedPractices[game.practice];
   if (!track) return t('cvcMode');
   if (game.teamGroup === 'mixed') return t(track.mixed);
@@ -239,8 +380,8 @@ function spellingTitle() {
 
 function frame(title, limit, content) {
   const track = groupedPractices[game.practice];
-  return '<nav><button class="back" data-action="' + (track ? game.practice : 'home') + '">← ' +
-    t(track?.choose || 'home') + '</button><div class="progress" aria-label="' +
+  return '<nav><button class="back" data-action="' + (game.allStage ? 'practice-map' : track ? game.practice : 'home') + '">← ' +
+    t(game.allStage ? 'practiceMap' : track?.choose || 'home') + '</button><div class="progress" aria-label="' +
     t('progress', { current: game.index + 1, total: limit }) + '"><span>' + (game.index + 1) + ' / ' + limit +
     '</span><progress max="' + limit + '" value="' + (game.index + 1) + '" aria-hidden="true"></progress>' +
     '</div></nav><section class="stage ' + game.mode + '"><h1>' + title + '</h1>' + content + '</section>';
@@ -487,6 +628,7 @@ function readingAction({ action, index, word }) {
     case 'reading-answer':
       game.answer = word;
       game.feedback = word === passage.answer ? 'readingCorrect' : 'readingRetry';
+      if (word === passage.answer) recordPractice(passageWords(passage));
       renderReading();
       return;
     case 'reading-review': start('spelling', 'review', passage.review); return;
@@ -542,6 +684,7 @@ function submit() {
     return;
   }
   ++game.points;
+  recordPractice([game.word]);
   game.solved = true;
   game.selected = null;
   game.feedback = 'correct';
@@ -682,10 +825,16 @@ function demo(word) {
 function renderComplete() {
   const result = game.mode === 'ice' ? '消除了 9 个冰块。' : t('result', { points: game.points, total: practiceLimit() });
   const track = groupedPractices[game.practice];
+  if (game.allStage) {
+    app.innerHTML = '<section class="stage done"><h1>' + t('complete') + '</h1><p>' + result +
+      '</p><button class="primary" data-action="practice-map">' + t('practiceMap') + '</button></section>';
+    return;
+  }
   app.innerHTML = '<section class="stage done"><div class="stars" aria-hidden="true">✦</div><h1>' + t('complete') +
     '</h1><p>' + result + '</p><button class="primary" data-action="again">' + t('again') +
     '</button><button class="plain" data-action="' + (track ? game.practice : 'home') + '">' +
-    t(track?.choose || 'backHome') + '</button></section>';
+    t(track?.choose || 'backHome') + '</button><button class="plain" data-action="practice-map">' +
+    t('practiceMap') + '</button></section>';
 }
 
 function advance(skip = false) {
@@ -722,13 +871,19 @@ settingsPanel.addEventListener('change', event => {
   } catch {
     // Keep the selection for the current page.
   }
-  updateHeader();
-  renderSettings();
-  settingsPanel.querySelector('#' + name).focus();
+  if (name === 'language') {
+    updateHeader();
+    renderSettings();
+    settingsPanel.querySelector('[name="language"]:checked').focus();
+  } else if (name === 'voice') {
+    settingsPanel.querySelector('#preview-status').textContent = '';
+    refreshOfflineStatus();
+  }
 });
 settingsPanel.addEventListener('click', event => {
   const action = event.target.closest('button')?.dataset.settings;
   if (action === 'done') closeSettings();
+  if (action === 'download-offline') downloadPractice();
   if (action === 'preview') {
     const feedback = settingsPanel.querySelector('#preview-status');
     feedback.textContent = '';
@@ -762,6 +917,8 @@ app.addEventListener('click', event => {
   }
   switch (button.dataset.action) {
     case 'home': home(); break;
+    case 'practice-map': renderPracticeMap(); break;
+    case 'practice-all': startPracticeAll(button.dataset.stage); break;
     case 'reading-lab': startReading(); break;
     case 'spelling': start('spelling'); break;
     case 'team-group': {
@@ -819,6 +976,7 @@ app.addEventListener('submit', event => {
   game.typed = app.querySelector('#dictation').value;
   const passage = passages[game.index];
   game.feedback = checkDictation(passage.sentences[passage.dictation], game.typed);
+  if (game.feedback === 'dictationCorrect') recordPractice(sentenceWords(passage.sentences[passage.dictation]));
   renderReading();
   app.querySelector('#dictation').focus();
 });
